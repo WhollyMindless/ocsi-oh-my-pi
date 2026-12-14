@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type {
+  CaptureGenerateOptions,
   CaptureLifetime,
   CaptureSkipReason,
   CaptureTranscript,
@@ -14,7 +15,11 @@ export interface OmpCaptureBinding {
   requestGrantMs?: number | null;
   messages: readonly unknown[];
   model: SessionModelRef;
-  generateText(prompt: string, signal: AbortSignal): Promise<string>;
+  generateText(
+    prompt: string,
+    signal: AbortSignal,
+    options?: CaptureGenerateOptions,
+  ): Promise<string>;
 }
 interface Snapshot {
   requestGrantMs?: number | null;
@@ -102,7 +107,7 @@ export function createOhMyPiCapture(lifetime?: CaptureLifetime) {
         ? { ...snapshot.model }
         : null;
     },
-    async generateText({ sessionID, model, prompt, signal }) {
+    async generateText({ sessionID, model, prompt, signal, options }) {
       signal.throwIfAborted();
       const snapshot = current();
       if (!snapshot || snapshot.sessionID !== sessionID)
@@ -114,7 +119,7 @@ export function createOhMyPiCapture(lifetime?: CaptureLifetime) {
         throw new Error(
           "oh-my-pi capture model does not match the bound session model",
         );
-      return snapshot.generateText(prompt, signal);
+      return snapshot.generateText(prompt, signal, options);
     },
   };
   return {

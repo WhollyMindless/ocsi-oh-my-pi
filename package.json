@@ -35,7 +35,7 @@
   },
   "scripts": {
     "typecheck": "node scripts/check-node.mjs && tsc --noEmit",
-    "test": "node scripts/check-node.mjs && node --import tsx --test test/*.test.ts"
+    "test": "node scripts/check-node.mjs && node --experimental-test-module-mocks --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "opencode-self-improvement": "0.52.1"
