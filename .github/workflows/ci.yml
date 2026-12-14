@@ -16,7 +16,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm test
       # The engine's bun:test oh-my-pi suite (test/host/oh-my-pi.test.ts, integration/oh-my-pi/)
-      # migrates here in a later phase. Re-add `npm test` and a windows leg
-      # once test/ is populated; typecheck is OS- and runtime-agnostic, so a
-      # single ubuntu leg is enough until platform-sensitive tests exist.
+      # migrates here in a later phase. A windows leg is still to come; typecheck
+      # is OS- and runtime-agnostic, so a single ubuntu leg is enough until
+      # platform-sensitive tests exist.
