@@ -105,7 +105,11 @@ export function modelSampling(
           sampling[key] = value;
       }
       const budget = fields["generationConfig.thinkingConfig.thinkingBudget"];
+      // The SDK encodes both explicit effort and off in thinkingConfig.
+      // A late payload hook would overwrite that lock with the raw budget.
       if (
+        !lock.disableReasoning &&
+        lock.reasoning === undefined &&
         typeof budget === "number" &&
         Number.isSafeInteger(budget) &&
         budget >= -1 &&

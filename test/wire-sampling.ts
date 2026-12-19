@@ -79,10 +79,14 @@ test("completeSimple serializes capture sampling against loopback", async () => 
       expect(result).toBe("ok");
       return bodies.at(-1)!;
     }
+    expect((await send(flash)).generationConfig).toMatchObject({
+      topP: 0.7,
+      thinkingConfig: { includeThoughts: false, thinkingBudget: 512 },
+    });
     expect((await send(flash, true)).generationConfig).toMatchObject({
       temperature: 0,
       topP: 0.7,
-      thinkingConfig: { includeThoughts: false, thinkingBudget: 512 },
+      thinkingConfig: { includeThoughts: false, thinkingBudget: 0 },
     });
     expect(await send(llama)).toMatchObject({ temperature: 0.9, top_p: 0.8 });
     expect(await send(llama, true)).toMatchObject({
@@ -176,7 +180,7 @@ test("completeSimple serializes capture sampling against loopback", async () => 
       enable_thinking: true,
       reasoning_effort: "low",
     });
-    expect(bodies).toHaveLength(17);
+    expect(bodies).toHaveLength(18);
   } finally {
     server.stop(true);
   }
@@ -228,8 +232,10 @@ for (const trigger of ["agent_end", "session_compact"]) {
       expect(bodies[0].generationConfig).toMatchObject({
         temperature: 0,
         topP: 0.7,
-        thinkingConfig: { thinkingBudget: 0 },
       });
+      expect(
+        bodies[0].generationConfig.thinkingConfig.thinkingBudget,
+      ).toBeGreaterThan(0);
     } finally {
       server.stop(true);
       rmSync(root, { recursive: true, force: true });

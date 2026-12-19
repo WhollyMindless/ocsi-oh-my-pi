@@ -62,6 +62,17 @@ test("budget zero preserves SDK siblings across Google payload shapes", () => {
     thinkingConfig: { includeThoughts: true, thinkingBudget: 0 },
   };
   const hook = modelSampling(model, fields, {}).onPayload!;
+  for (const api of [
+    "google-generative-ai",
+    "google-vertex",
+    "google-gemini-cli",
+  ]) {
+    const google = { ...model, api };
+    for (const lock of [{ disableReasoning: true }, { reasoning: "high" }]) {
+      assert.equal(modelSampling(google, fields, lock).onPayload, undefined);
+    }
+    assert.ok(modelSampling(google, fields, { temperature: 0 }).onPayload);
+  }
   assert.deepEqual(hook({ config, contents: [] }), {
     config: updated,
     contents: [],
