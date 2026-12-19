@@ -151,6 +151,29 @@ export function modelSampling(
   return sampling;
 }
 
+// Some catalog entries enable reasoning only through extraBody. Preserve
+// those switches under the SDK's encoded effort, never a competing default.
+function takeEffortDefaults(extra: Fields, enabled: boolean) {
+  const defaults: Record<string, Fields> = {};
+  if (enabled && object(extra.thinking) && extra.thinking.type === "enabled")
+    defaults.thinking = { type: "enabled" };
+  if (enabled && object(extra.reasoning) && extra.reasoning.enabled === true)
+    defaults.reasoning = { enabled: true };
+  if (!enabled || extra.enable_thinking !== true) delete extra.enable_thinking;
+  if (object(extra.chat_template_kwargs)) {
+    const kwargs = { ...extra.chat_template_kwargs };
+    delete kwargs.reasoning_effort;
+    for (const key of ["enable_thinking", "thinking"])
+      if (!enabled || kwargs[key] !== true) delete kwargs[key];
+    if (Object.keys(kwargs).length) defaults.chat_template_kwargs = kwargs;
+    delete extra.chat_template_kwargs;
+  }
+  delete extra.reasoning_effort;
+  delete extra.thinking;
+  delete extra.reasoning;
+  return defaults;
+}
+
 // 19.2.1 applies compat.extraBody *after* encoding Chat Completions sampling.
 // Remove conflicts on a per-call copy so the SDK still chooses the wire dialect
 // and can suppress unsupported fields. The same binding may be reused.
@@ -182,33 +205,19 @@ export function captureRequest(
       }
     }
     if (!effort) continue;
-    for (const key of [
-      "reasoning_effort",
-      "reasoning",
-      "thinking",
-      "enable_thinking",
-    ])
-      delete extra[key];
-    // A template object would replace the SDK's entire set of kwargs.
-    // Merge only unrelated defaults back underneath the encoded controls.
-    if (object(extra.chat_template_kwargs)) {
-      const defaults = { ...extra.chat_template_kwargs };
-      delete extra.chat_template_kwargs;
-      for (const key of ["reasoning_effort", "enable_thinking", "thinking"])
-        delete defaults[key];
-      const active = sampling.reasoning ? (base.whenThinking ?? base) : base;
-      if (variant === active && Object.keys(defaults).length)
-        sampling.onPayload = (payload) => {
-          if (!object(payload)) return;
-          const encoded = object(payload.chat_template_kwargs)
-            ? payload.chat_template_kwargs
-            : {};
-          return {
-            ...payload,
-            chat_template_kwargs: { ...defaults, ...encoded },
-          };
-        };
-    }
+    const defaults = takeEffortDefaults(extra, !!sampling.reasoning);
+    const active = sampling.reasoning ? (base.whenThinking ?? base) : base;
+    if (variant !== active || !Object.keys(defaults).length) continue;
+    sampling.onPayload = (payload) => {
+      if (!object(payload)) return;
+      const result = { ...payload };
+      for (const [key, values] of Object.entries(defaults)) {
+        const encoded = payload[key];
+        if (encoded === undefined) result[key] = values;
+        else if (object(encoded)) result[key] = { ...values, ...encoded };
+      }
+      return result;
+    };
   }
   return { model: request, sampling };
 }

@@ -151,8 +151,32 @@ test("completeSimple serializes capture sampling against loopback", async () => 
     const shared = { ...template, whenThinking: template };
     const enabled = await send({ ...oss, compat: shared });
     expect(enabled.reasoning_effort).toBe("low");
-    expect(enabled.chat_template_kwargs).toEqual({ custom: 42 });
-    expect(bodies).toHaveLength(14);
+    expect(enabled.chat_template_kwargs).toEqual({
+      enable_thinking: true,
+      custom: 42,
+    });
+
+    // Some bundled models rely on whenThinking.extraBody to turn reasoning on.
+    const deepseek = getBundledModel("deepseek", "deepseek-v4-flash")!;
+    entries.set("deepseek/deepseek-v4-flash", { reasoning_effort: "max" });
+    expect(await send(deepseek)).toMatchObject({
+      thinking: { type: "enabled" },
+      reasoning_effort: "max",
+    });
+    const modular = getBundledModel("modular", "google/gemma-4-31b-it")!;
+    entries.set("modular/google/gemma-4-31b-it", { reasoning_effort: "high" });
+    expect((await send(modular)).reasoning).toMatchObject({
+      enabled: true,
+      effort: "high",
+    });
+    // Use the bundled Qwen dialect without Alibaba's provider-specific auth.
+    const qwen = getBundledModel("alibaba-token-plan", "qwen3.8-flash")!;
+    entries.set("local/qwen3.8-flash", { reasoning_effort: "low" });
+    expect(await send({ ...qwen, provider: "local" })).toMatchObject({
+      enable_thinking: true,
+      reasoning_effort: "low",
+    });
+    expect(bodies).toHaveLength(17);
   } finally {
     server.stop(true);
   }
