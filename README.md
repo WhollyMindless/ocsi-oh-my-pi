@@ -92,9 +92,9 @@ and `top_p` 0.8. An explicit `captureModel` bypasses both settings.
 - Google Generative AI, Vertex and Gemini CLI accept `generationConfig.temperature`,
   `generationConfig.topP`, `generationConfig.topK`, `generationConfig.presencePenalty`
   and `generationConfig.thinkingConfig.thinkingBudget`. The absolute budget
-  applies to budget-based models when thinking is unlocked. With an explicit
-  effort or thinking turned off, the SDK controls the budget. A temperature
-  lock alone leaves the per-model budget in effect.
+  applies to budget-based models when thinking is unlocked. An effort lock
+  takes precedence. With thinking off, only an explicit zero budget applies.
+  A temperature lock alone leaves the per-model budget in effect.
   Zero is ignored where the model requires thinking and cannot suppress it.
 - OpenAI Chat Completions, Responses, Azure Responses, OpenRouter and Anthropic
   Messages use the SDK's numeric sampling controls. Use `temperature`, `top_p`,

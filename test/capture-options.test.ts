@@ -68,9 +68,15 @@ test("budget zero preserves SDK siblings across Google payload shapes", () => {
     "google-gemini-cli",
   ]) {
     const google = { ...model, api };
-    for (const lock of [{ disableReasoning: true }, { reasoning: "high" }]) {
-      assert.equal(modelSampling(google, fields, lock).onPayload, undefined);
-    }
+    const positive = { "generationConfig.thinkingConfig.thinkingBudget": 512 };
+    assert.equal(
+      modelSampling(google, positive, { disableReasoning: true }).onPayload,
+      undefined,
+    );
+    assert.equal(
+      modelSampling(google, fields, { reasoning: "high" }).onPayload,
+      undefined,
+    );
     assert.ok(modelSampling(google, fields, { temperature: 0 }).onPayload);
   }
   assert.deepEqual(hook({ config, contents: [] }), {
@@ -92,6 +98,15 @@ test("budget zero preserves SDK siblings across Google payload shapes", () => {
     cli({ request: { generationConfig: config }, project: "test" }),
     { request: { generationConfig: updated }, project: "test" },
   );
+  const off = modelSampling({ ...model, api: "google-gemini-cli" }, fields, {
+    disableReasoning: true,
+  }).onPayload;
+  assert.ok(off);
+  assert.deepEqual(off({ request: { generationConfig: { topK: 9 } } }), {
+    request: {
+      generationConfig: { topK: 9, thinkingConfig: { thinkingBudget: 0 } },
+    },
+  });
   for (const thinking of [
     { mode: "google-level" },
     { mode: "budget", requiresEffort: true },

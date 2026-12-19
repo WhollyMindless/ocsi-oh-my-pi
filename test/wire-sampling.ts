@@ -233,9 +233,9 @@ for (const trigger of ["agent_end", "session_compact"]) {
         temperature: 0,
         topP: 0.7,
       });
-      expect(
-        bodies[0].generationConfig.thinkingConfig.thinkingBudget,
-      ).toBeGreaterThan(0);
+      expect(bodies[0].generationConfig.thinkingConfig.thinkingBudget).toBe(
+        24576,
+      );
     } finally {
       server.stop(true);
       rmSync(root, { recursive: true, force: true });
