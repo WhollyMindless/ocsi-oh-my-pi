@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { CaptureGenerateOptions } from "opencode-self-improvement/host";
 import type { SimpleStreamOptions } from "@oh-my-pi/pi-ai";
 import type { OmpCaptureBinding } from "./capture.ts";
-import { type CaptureOptions, modelSampling } from "./capture-options.ts";
+import { type CaptureOptions, captureRequest } from "./capture-options.ts";
 import { completionFailure, providerRequest } from "./completion-error.ts";
 import type { OmpContext } from "./context.ts";
 
@@ -83,10 +83,14 @@ export function bindCompletion(
       // The extension loader resolves this to the running host's SDK instance.
       const { completeSimple } = await import("@oh-my-pi/pi-ai");
       signal.throwIfAborted();
-      const lock = toOmpCaptureSampling(options);
+      const request = captureRequest(
+        model,
+        fields,
+        toOmpCaptureSampling(options),
+      );
       const answer = await providerRequest(() =>
         completeSimple(
-          model,
+          request.model,
           {
             messages: [
               { role: "user", content: prompt, timestamp: Date.now() },
@@ -97,8 +101,7 @@ export function bindCompletion(
             apiKey,
             signal,
             sessionId: `memory-capture:${randomUUID()}`,
-            ...modelSampling(model, fields, lock),
-            ...lock,
+            ...request.sampling,
           },
         ),
       );

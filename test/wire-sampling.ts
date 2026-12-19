@@ -1,11 +1,14 @@
 // Run with `bun test ./test/wire-sampling.ts`. The real SDK imports Bun APIs.
 import { test, expect } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { getBundledModel } from "@oh-my-pi/pi-catalog";
 import { bindCompletion } from "../src/completion.ts";
 
 const budget = "generationConfig.thinkingConfig.thinkingBudget";
 
-test("completeSimple serializes capture sampling against loopback", async () => {
+function recorder(text = "ok") {
   const bodies: Record<string, any>[] = [];
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -17,7 +20,7 @@ test("completeSimple serializes capture sampling against loopback", async () => 
         ? {
             candidates: [
               {
-                content: { role: "model", parts: [{ text: "ok" }] },
+                content: { role: "model", parts: [{ text }] },
                 finishReason: "STOP",
               },
             ],
@@ -39,6 +42,11 @@ test("completeSimple serializes capture sampling against loopback", async () => 
       );
     },
   });
+  return { server, bodies };
+}
+
+test("completeSimple serializes capture sampling against loopback", async () => {
+  const { server, bodies } = recorder();
   try {
     const flash = getBundledModel("google", "gemini-2.5-flash")!;
     const llama = getBundledModel("groq", "llama-3.3-70b-versatile")!;
@@ -88,8 +96,119 @@ test("completeSimple serializes capture sampling against loopback", async () => 
       compat: { ...llama.compat, supportsSamplingParams: false },
     };
     expect(await send(restricted)).not.toHaveProperty("top_p");
-    expect(bodies).toHaveLength(6);
+    // The SDK applies compat.extraBody after encoding its own options.
+    const defaults = { temperature: 0.7, top_p: 0.95, seed: 42 };
+    const custom = {
+      ...llama,
+      compat: { ...llama.compat, extraBody: defaults },
+    };
+    expect(await send(custom)).toMatchObject({
+      temperature: 0.9,
+      top_p: 0.8,
+      seed: 42,
+    });
+    entries.set("groq/llama-3.3-70b-versatile", { top_p: 0.5 });
+    expect(await send(custom, true)).toMatchObject({
+      temperature: 0,
+      top_p: 0.5,
+      seed: 42,
+    });
+    expect(
+      await send(
+        {
+          ...restricted,
+          compat: { ...restricted.compat, extraBody: defaults },
+        },
+        true,
+      ),
+    ).toMatchObject(defaults);
+    entries.delete("groq/llama-3.3-70b-versatile");
+    expect(await send(custom)).toMatchObject(defaults);
+    entries.set("groq/openai/gpt-oss-120b", { reasoning_effort: "low" });
+    const compat = {
+      ...oss.compat,
+      extraBody: { reasoning_effort: "high", seed: 7 },
+    };
+    expect(await send({ ...oss, compat })).toMatchObject({
+      reasoning_effort: "low",
+      seed: 7,
+    });
+    expect(
+      await send({ ...oss, compat: { ...oss.compat, whenThinking: compat } }),
+    ).toMatchObject({ reasoning_effort: "low", seed: 7 });
+    const template = {
+      ...compat,
+      extraBody: {
+        ...compat.extraBody,
+        thinking: { type: "enabled" },
+        chat_template_kwargs: { enable_thinking: true, custom: 42 },
+      },
+    };
+    const locked = await send({ ...oss, compat: template }, true);
+    expect(locked.reasoning_effort).not.toBe("high");
+    expect(locked).not.toHaveProperty("thinking");
+    expect(locked.chat_template_kwargs).toEqual({ custom: 42 });
+    const shared = { ...template, whenThinking: template };
+    const enabled = await send({ ...oss, compat: shared });
+    expect(enabled.reasoning_effort).toBe("low");
+    expect(enabled.chat_template_kwargs).toEqual({ custom: 42 });
+    expect(bodies).toHaveLength(14);
   } finally {
     server.stop(true);
   }
 });
+
+for (const trigger of ["agent_end", "session_compact"]) {
+  test(`${trigger} uses oh-my-pi.json and the model bound before capture`, async () => {
+    const { server, bodies } = recorder("[]");
+    const root = mkdtempSync(join(tmpdir(), "omp-sampling-"));
+    const config = join(root, "oh-my-pi.json");
+    try {
+      writeFileSync(
+        config,
+        JSON.stringify({
+          captureOptions: {
+            "google/gemini-2.5-flash": {
+              [budget]: 0,
+              "generationConfig.topP": 0.7,
+            },
+          },
+          generateOverrides: {
+            options: { temperature: 0, reasoning_effort: "high" },
+          },
+          captureEveryNTurns: 0,
+          captureRequestTimeoutMs: 5000,
+        }),
+      );
+      // Let the engine release its cached SQLite handles before cleanup on Windows.
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          join(import.meta.dir, "fixtures/capture.ts"),
+          trigger,
+          server.url.origin,
+        ],
+        {
+          env: {
+            ...process.env,
+            OPENCODE_MEMORY_DIR: root,
+            OPENCODE_COMMANDS_DIR: join(root, "commands"),
+            OMP_MEMORY_CONFIG: config,
+          },
+          stderr: "inherit",
+          timeout: 15000,
+        },
+      );
+      expect(await child.exited).toBe(0);
+      expect(bodies).toHaveLength(1);
+      expect(bodies[0].generationConfig).toMatchObject({
+        temperature: 0,
+        topP: 0.7,
+        thinkingConfig: { thinkingBudget: 0 },
+      });
+    } finally {
+      server.stop(true);
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 20000);
+}

@@ -42,14 +42,10 @@ test("per-call sampling reaches the completion options", async () => {
   captured = undefined;
   const binding = bindCompletion(fakeContext(), []);
   assert.ok(binding, "binding should be constructed");
-  const answer = await binding.generateText(
-    "prompt",
-    new AbortController().signal,
-    {
-      temp: 0,
-      thinking: "off",
-    },
-  );
+  const answer = await binding.generateText("prompt", new AbortController().signal, {
+    temp: 0,
+    thinking: "off",
+  });
   assert.equal(answer, "ok");
   assert.equal(captured?.temperature, 0);
   assert.equal(captured?.disableReasoning, true);

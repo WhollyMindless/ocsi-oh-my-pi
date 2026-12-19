@@ -319,7 +319,12 @@ export function createOhMyPiMemory<C extends OmpContext = OmpContext>(
                   ];
                   const binding = config.capture
                     ? config.capture(ctx)
-                    : bindCompletion(ctx, messages, options.captureModel, captureOptions);
+                    : bindCompletion(
+                        ctx,
+                        messages,
+                        options.captureModel,
+                        captureOptions,
+                      );
                   if (
                     binding &&
                     (ctx.mode === "print" || ctx.mode === "json") &&

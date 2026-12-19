@@ -98,10 +98,12 @@ and `top_p` 0.8. An explicit `captureModel` bypasses both settings.
   Messages use the SDK's numeric sampling controls. Use `temperature`, `top_p`,
   `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty`
   where supported by the API and model. Chat Completions also accepts
-  `reasoning_effort` (`none` or a supported effort level).
+  `reasoning_effort` (`none` or a supported effort level). The SDK may map
+  `none` to the lowest effort on a model that requires reasoning.
 
 The SDK retains its model restrictions. Use values your provider accepts.
-Malformed entries trigger one startup warning. Unknown controls are ignored.
+Malformed entries trigger one startup warning. Unlisted APIs and controls
+are ignored.
 
 ## Limits and removal
 

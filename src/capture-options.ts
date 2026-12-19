@@ -72,6 +72,16 @@ function googleBudget(
   };
 }
 
+const flatKeys = {
+  temperature: "temperature",
+  top_p: "topP",
+  top_k: "topK",
+  min_p: "minP",
+  frequency_penalty: "frequencyPenalty",
+  presence_penalty: "presencePenalty",
+  repetition_penalty: "repetitionPenalty",
+} as const;
+
 /** Use native sampling options so the SDK can still enforce model restrictions. */
 export function modelSampling(
   model: Model,
@@ -115,16 +125,7 @@ export function modelSampling(
     case "azure-openai-responses":
     case "openrouter":
     case "anthropic-messages": {
-      const keys = {
-        temperature: "temperature",
-        top_p: "topP",
-        top_k: "topK",
-        min_p: "minP",
-        frequency_penalty: "frequencyPenalty",
-        presence_penalty: "presencePenalty",
-        repetition_penalty: "repetitionPenalty",
-      } as const;
-      for (const [key, name] of Object.entries(keys)) {
+      for (const [key, name] of Object.entries(flatKeys)) {
         const value = fields[key];
         if (typeof value === "number" && Number.isFinite(value))
           sampling[name] = value;
@@ -148,4 +149,66 @@ export function modelSampling(
     }
   }
   return sampling;
+}
+
+// 19.2.1 applies compat.extraBody *after* encoding Chat Completions sampling.
+// Remove conflicts on a per-call copy so the SDK still chooses the wire dialect
+// and can suppress unsupported fields. The same binding may be reused.
+export function captureRequest(
+  model: Model,
+  fields: Fields | undefined,
+  lock: Partial<SimpleStreamOptions>,
+) {
+  const sampling = { ...modelSampling(model, fields, lock), ...lock };
+  if (!fields || model.api !== "openai-completions") return { model, sampling };
+  const chat = model as Model<"openai-completions">;
+  if (!chat.compat?.extraBody && !chat.compat?.whenThinking?.extraBody)
+    return { model, sampling };
+
+  const request = structuredClone(chat);
+  const base = request.compat;
+  const effort =
+    model.reasoning && (sampling.reasoning || sampling.disableReasoning);
+  for (const variant of [base, base.whenThinking]) {
+    if (!variant?.extraBody) continue;
+    // Both variants can share the same defaults object.
+    const extra = { ...variant.extraBody };
+    variant.extraBody = extra;
+    if (base.supportsSamplingParams && variant.supportsSamplingParams) {
+      for (const [wire, key] of Object.entries(flatKeys)) {
+        if (wire.endsWith("_penalty") && !variant.supportsPenaltyAndStopParams)
+          continue;
+        if (sampling[key] !== undefined) delete extra[wire];
+      }
+    }
+    if (!effort) continue;
+    for (const key of [
+      "reasoning_effort",
+      "reasoning",
+      "thinking",
+      "enable_thinking",
+    ])
+      delete extra[key];
+    // A template object would replace the SDK's entire set of kwargs.
+    // Merge only unrelated defaults back underneath the encoded controls.
+    if (object(extra.chat_template_kwargs)) {
+      const defaults = { ...extra.chat_template_kwargs };
+      delete extra.chat_template_kwargs;
+      for (const key of ["reasoning_effort", "enable_thinking", "thinking"])
+        delete defaults[key];
+      const active = sampling.reasoning ? (base.whenThinking ?? base) : base;
+      if (variant === active && Object.keys(defaults).length)
+        sampling.onPayload = (payload) => {
+          if (!object(payload)) return;
+          const encoded = object(payload.chat_template_kwargs)
+            ? payload.chat_template_kwargs
+            : {};
+          return {
+            ...payload,
+            chat_template_kwargs: { ...defaults, ...encoded },
+          };
+        };
+    }
+  }
+  return { model: request, sampling };
 }
