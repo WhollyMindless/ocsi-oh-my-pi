@@ -2,6 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { modelSampling, parseCaptureOptions } from "../src/capture-options.ts";
 
+test("padded provider or model IDs warn once and cannot override an exact match", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const entries = parseCaptureOptions({
+    "p/vendor/m": { temperature: 0 },
+    " p/vendor/m": { temperature: 1 },
+    "p /vendor/m": { temperature: 1 },
+    "p/ vendor/m": { temperature: 1 },
+    "p/vendor/m\t": { temperature: 1 },
+  });
+  assert.deepEqual([...entries], [["p/vendor/m", { temperature: 0 }]]);
+  assert.equal(warn.mock.callCount(), 1);
+});
+
 test("one redacted shape warning keeps valid entries", (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   assert.equal(parseCaptureOptions(undefined).size, 0);
