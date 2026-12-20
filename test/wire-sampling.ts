@@ -186,6 +186,39 @@ test("completeSimple serializes capture sampling against loopback", async () => 
   }
 });
 
+test("OpenRouter chat fallback keeps capture sampling over model defaults", async () => {
+  const { server, bodies } = recorder();
+  const previous = process.env.PI_OPENROUTER_RESPONSES;
+  try {
+    process.env.PI_OPENROUTER_RESPONSES = "0";
+    const base = getBundledModel("openrouter", "openai/gpt-4o-mini")!;
+    const extraBody = { temperature: 0.7, top_p: 0.95, seed: 42 };
+    const binding = bindCompletion(
+      {
+        cwd: ".",
+        model: {
+          ...base,
+          baseUrl: server.url.origin,
+          compat: { ...base.compat, extraBody },
+        },
+        modelRegistry: { resolver: () => "test-key", find: () => undefined },
+        sessionManager: { getSessionId: () => "test" },
+      },
+      [],
+      undefined,
+      new Map([["openrouter/openai/gpt-4o-mini", { temperature: 0.9, top_p: 0.8 }]]),
+    )!;
+    await binding.generateText("extract", AbortSignal.timeout(4000));
+    await binding.generateText("extract", AbortSignal.timeout(4000), { temp: 0 });
+    expect(bodies[0]).toMatchObject({ temperature: 0.9, top_p: 0.8, seed: 42 });
+    expect(bodies[1]).toMatchObject({ temperature: 0, top_p: 0.8, seed: 42 });
+  } finally {
+    if (previous === undefined) delete process.env.PI_OPENROUTER_RESPONSES;
+    else process.env.PI_OPENROUTER_RESPONSES = previous;
+    server.stop(true);
+  }
+});
+
 for (const trigger of ["agent_end", "session_compact"]) {
   test(`${trigger} uses oh-my-pi.json and the model bound before capture`, async () => {
     const { server, bodies } = recorder("[]");

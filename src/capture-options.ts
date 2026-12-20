@@ -190,7 +190,11 @@ export function captureRequest(
   lock: Partial<SimpleStreamOptions>,
 ) {
   const sampling = { ...modelSampling(model, fields, lock), ...lock };
-  if (!fields || model.api !== "openai-completions") return { model, sampling };
+  // OpenRouter uses the Chat Completions encoder only when Responses is off.
+  const chatFallback =
+    model.api === "openrouter" && process.env.PI_OPENROUTER_RESPONSES === "0";
+  if (!fields || (model.api !== "openai-completions" && !chatFallback))
+    return { model, sampling };
   const chat = model as Model<"openai-completions">;
   if (!chat.compat?.extraBody && !chat.compat?.whenThinking?.extraBody)
     return { model, sampling };
