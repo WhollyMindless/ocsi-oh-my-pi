@@ -15,14 +15,19 @@ check still runs the explicit plugin install against the public registry.
   To check the store and evidence with the same parser as the engine, the
   test runner reads the pinned engine's internal source files. Recheck
   these test-only paths on engine upgrades.
+- `lifecycle.test.mjs` runs three scenarios with persistent SDK sessions.
+  It checks that switching or clearing transcripts retires previous grounding,
+  aborting prompt preparation keeps memory out of an unrelated request,
+  and shutdown waits for an admitted write despite cancellation. Each child
+  runs its own loopback model and must report exactly one shutdown.
 - `child.test.mjs` tests the watchdog independently. Each child reports
   the phase, elapsed time and exit status. A timeout also names the limit
   and includes the child's output, even if it already printed PASS.
   After exit, inherited pipes have a separate five-second drain limit.
 
 To run without registry downloads after setup, use
-`node --test --test-concurrency=1 native/child.test.mjs native/shutdown.test.mjs`.
+`node --test --test-concurrency=1 native/child.test.mjs native/shutdown.test.mjs native/lifecycle.test.mjs`.
 
-The [original shutdown scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi),
+The [original shutdown and lifecycle scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi),
 session setup and capture wait helper were adapted from the engine
 under the [MIT license](LICENSE).

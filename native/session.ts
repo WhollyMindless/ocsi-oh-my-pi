@@ -4,6 +4,7 @@ import {
   createAgentSession,
   SessionManager,
   Settings,
+  type ExtensionFactory,
 } from "@oh-my-pi/pi-coding-agent";
 import { initializeExtensions } from "@oh-my-pi/pi-coding-agent/modes/runtime-init";
 
@@ -12,14 +13,18 @@ export async function openSession(
   agentDir: string,
   baseUrl: string,
   options: {
-    extensionPath: string;
+    extensionPath?: string;
+    extensions?: ExtensionFactory[];
+    persistent?: boolean;
     mode?: "rpc" | "print";
   },
 ) {
   const opened = await createAgentSession({
     cwd,
     agentDir,
-    sessionManager: SessionManager.inMemory(cwd),
+    sessionManager: options.persistent
+      ? SessionManager.create(cwd, join(agentDir, "sessions"))
+      : SessionManager.inMemory(cwd),
     settings: Settings.isolated({
       "models.offline": true,
       "compaction.keepRecentTokens": 0,
@@ -38,7 +43,8 @@ export async function openSession(
       maxTokens: 4096,
     }),
     getApiKey: async () => "fake-key",
-    additionalExtensionPaths: [options.extensionPath],
+    additionalExtensionPaths: options.extensionPath ? [options.extensionPath] : [],
+    extensions: options.extensions,
     disableExtensionDiscovery: true,
     enableMCP: false,
     enableLsp: false,
