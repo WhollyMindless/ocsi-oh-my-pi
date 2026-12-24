@@ -4,14 +4,16 @@ Adds 14 memory tools, relevant context and automatic capture to oh-my-pi.
 
 ## Install
 
-Use oh-my-pi 19.2.1 on Bun ≥1.4.4. The adapter declares Node.js ≥22.19.0.
+Use oh-my-pi 19.2.1 on Bun 1.4.4 or later.
 
 ```sh
 omp plugin install ocsi-oh-my-pi
 ```
 
+If you used the bundled `opencode-self-improvement` plugin, unregister it
+in oh-my-pi before restarting to avoid duplicate memory tools.
 Restart oh-my-pi. The adapter pins [the memory engine](https://github.com/abogartz/opencode-self-improvement)
-to `opencode-self-improvement@0.55.1`. For upstream Pi, use [ocsi-pi](https://github.com/abogartz/ocsi-pi).
+to `opencode-self-improvement@0.55.1`.
 
 **Auto-capture is enabled by default in interactive/RPC sessions.** It makes an
 additional call to your selected model using conversation text after a
@@ -19,12 +21,11 @@ best-effort credential scrub; thinking blocks and raw tool results are excluded.
 Normal provider charges apply. In print/JSON mode, oh-my-pi 19.2.1 cannot
 honor the default request deadline and records a refusal before generation.
 
-## Share an existing OpenCode store
+## Share a store with OpenCode and [Pi](https://github.com/abogartz/ocsi-pi)
 
-Set `OPENCODE_MEMORY_DIR` to the same absolute directory in both launch
-environments and start both harnesses in the same project directory. Use your
-existing store path to retain its memories; the setting selects a store, it
-does not copy or migrate one.
+Set `OPENCODE_MEMORY_DIR` to the same absolute path in all three hosts.
+Launch them in the same project directory to share project memories.
+Use the existing store path. Changing the setting does not migrate data.
 
 ## Verify it
 
@@ -37,8 +38,7 @@ write gates can produce no new memory.
 
 ## Configure or disable auto-capture
 
-Create `oh-my-pi.json` in the memory directory and restart oh-my-pi after
-editing:
+Edit `oh-my-pi.json` in the memory directory, then restart oh-my-pi.
 
 ```json
 {
@@ -68,5 +68,4 @@ Uninstalling leaves your memory store intact.
 
 ## Working on the plugin
 
-See [development notes](https://github.com/abogartz/ocsi-oh-my-pi/blob/main/DEVELOPMENT.md#working-on-the-plugin) for local installation,
-testing and release records.
+See [development notes](https://github.com/abogartz/ocsi-oh-my-pi/blob/main/DEVELOPMENT.md#working-on-the-plugin) for setup, tests and releases.

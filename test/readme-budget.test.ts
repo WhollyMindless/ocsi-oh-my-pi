@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 // Lower this limit when the README shrinks. Move detail into DEVELOPMENT.md
 // and link to it instead of raising the limit.
-const MAX_LINES = 72;
+const MAX_LINES = 71;
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 
 test("README fits the introductory page budget", () => {
@@ -19,6 +19,14 @@ test("README leads with the registry install command", () => {
   const lines = readme.split(/\r?\n/);
   const start = lines.findIndex((line) => line.startsWith("```"));
   assert.ok(start >= 0 && start < 9, "Show the install command in the first ten lines");
+  const intro = lines.slice(0, start).join("\n");
+  assert.ok(intro.includes("oh-my-pi 19.2.1"), "Name the tested host version before installation");
+  assert.ok(intro.includes("Bun 1.4.4"), "State the runtime requirement before installation");
+  assert.equal(
+    lines.filter((line) => /^omp\s+plugin\s+install\s+/.test(line.trim())).length,
+    1,
+    "Keep alternate installation instructions in DEVELOPMENT.md",
+  );
   assert.deepEqual(lines.slice(start, start + 3), [
     "```sh",
     "omp plugin install ocsi-oh-my-pi",

@@ -17,10 +17,17 @@ omp plugin list
 
 For a different working directory, pass the checkout's absolute path instead
 of `.`. oh-my-pi treats local-directory installation as a link, so retain it.
-For a packed installation that does not depend on a source checkout, run
-`npm pack`, create an installation directory with a private `package.json`,
-`npm install --ignore-scripts /absolute/path/ocsi-oh-my-pi-<version>.tgz`
-there, then `omp plugin install` that directory's path.
+To try a packed installation, run `npm pack` in the checkout. Create a
+separate directory with a `package.json` containing `{"private": true}`.
+From that directory, substitute the path to your tarball and run
+
+```sh
+npm install --ignore-scripts /absolute/path/ocsi-oh-my-pi-0.0.30.tgz
+omp plugin install ./node_modules/ocsi-oh-my-pi
+omp plugin list
+```
+
+Keep the installation directory. oh-my-pi links to the package inside it.
 
 Host SDKs are development dependencies and peer requirements, not shipped
 runtime dependencies. The engine-side contract this adapter implements is
@@ -70,7 +77,8 @@ pipeline and persisted; one `memory_recall` returned the row.
 
 On Windows, the README command installed adapter 0.0.30 with engine 0.55.1
 in a fresh home. After restart, oh-my-pi offered all 14 memory tools, including
-`memory_recall`, to a scripted provider.
+`memory_recall`, to a scripted provider. See the
+[verification in core PR #820](https://github.com/abogartz/opencode-self-improvement/pull/820).
 
 ## Pins
 
