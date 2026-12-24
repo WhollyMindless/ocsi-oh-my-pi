@@ -57,7 +57,6 @@ export async function openSession(
     promptTemplates: [],
     cacheWarming: "off",
     disableModelFallback: true,
-    // The shared fake server recognizes this prefix plus tools as an agent turn.
     systemPrompt:
       "You are an AI agent. Use the requested tools. This is an isolated memory integration test.",
   });

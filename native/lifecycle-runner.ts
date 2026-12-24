@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { ExtensionFactory } from "@oh-my-pi/pi-coding-agent";
 import { createOhMyPiMemory } from "../src/extension.ts";
 import * as dispatcher from "@oh-my-pi/pi-coding-agent/extensibility/extensions/runner";
@@ -38,6 +38,7 @@ const probe: ExtensionFactory = async (pi) => {
   const on: OmpAPI["on"] = (name, handler) => {
     host.on(name, async (event, ctx) => {
       trace.push(name);
+      console.error("Lifecycle event:", name);
       const work = handler(event as OmpEvents[typeof name], ctx);
       if (name === "session_shutdown") shutdownEntered.resolve();
       const result = await work;
@@ -77,7 +78,13 @@ const agentRequests: Request[] = [];
 let replies: unknown[] = [];
 const model = await startProvider((request: Request) => {
   if (!request.tools?.length) return { content: "[]" };
+  // Count every tool-bearing request for the abort check, even when
+  // an unrelated turn must not consume a scripted response.
   agentRequests.push(request);
+  const scripted = request.messages.some(m =>
+    m.role === "user" && JSON.stringify(m.content)?.includes("LIFE::turn"),
+  );
+  if (!scripted) return { content: "[]" };
   return replies.shift() ?? { content: "LIFE-DONE" };
 });
 using cleanup = { [Symbol.dispose]: model.close };
@@ -105,7 +112,7 @@ function requests() {
   return agentRequests;
 }
 async function run(steps: unknown[], prompt = QUERY) {
-  await prepare(steps);
+  prepare(steps);
   const before = session.messages.length;
   await session.prompt(`LIFE::turn ${prompt}`);
   const added = session.messages.slice(before);
@@ -117,7 +124,7 @@ async function run(steps: unknown[], prompt = QUERY) {
 const remember = (content: string, scope: string, status = "settled") =>
   call("memory_remember", { type: "learning", scope, content, status });
 const systemText = async () =>
-  (await requests())[0]?.messages
+  agentRequests[0]?.messages
     .filter((m) => ["system", "developer"].includes(m.role))
     .map((m) => String(m.content))
     .join("\n") ?? "";
@@ -169,7 +176,7 @@ try {
   } else if (scenario === "aborted-preparation") {
     await seed();
     await session.newSession();
-    await prepare([]);
+    prepare([]);
     holdPreparation = true;
     const prompting = session.prompt(`LIFE::turn ${QUERY}`);
     await preparationEntered.promise;
@@ -191,16 +198,23 @@ try {
     assert.ok(file);
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    const held = withStoreLock(file, async () => {
-      entered.resolve();
-      await release.promise;
-    });
+    // Writes lock the file for their own UTC date. A turn may cross
+    // midnight between seeding and writing, even with a 90s watchdog.
+    const tomorrow = new Date(basename(file, ".logfmt"));
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const nextFile = join(dirname(file), tomorrow.toISOString().slice(0, 10) + ".logfmt");
+    const held = withStoreLock(file, () =>
+      withStoreLock(nextFile, async () => {
+        entered.resolve();
+        await release.promise;
+      }),
+    );
     await entered.promise;
     let prompting: Promise<unknown> | undefined;
     let aborting: Promise<void> | undefined;
     let disposing: Promise<void> | undefined;
     try {
-      await prepare([remember(OTHER, "vermilion")]);
+      prepare([remember(OTHER, "vermilion")]);
       watchWrite = true;
       prompting = session.prompt(`LIFE::turn ${QUERY}`);
       await writeEntered.promise;
@@ -208,6 +222,7 @@ try {
       await writeAborted.promise;
       disposing = session.dispose();
       await shutdownEntered.promise;
+      assert.ok(!trace.includes("write.finished"), "write must still be pending at shutdown");
       release.resolve();
       await Promise.all([held, prompting, aborting, disposing]);
       assert.ok(
