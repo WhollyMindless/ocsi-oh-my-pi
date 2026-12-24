@@ -2,7 +2,9 @@
 
 Run `npm ci` and `npm run test:native` with Node 24.15.0, Bun 1.4.4 and
 registry access. Each scenario gets a fresh project, home and memory store.
-The model runs on loopback with scripted replies.
+The model runs on loopback with scripted replies. The CLI and SDK runners
+use `bun --no-install` to prevent implicit dependency downloads. The README
+check still runs the explicit plugin install against the public registry.
 
 - `install.test.mjs` reads the first shell block in the README. The pinned
   CLI installs the published adapter and a fresh CLI process must offer

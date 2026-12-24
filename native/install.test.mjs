@@ -8,7 +8,7 @@ import { provider } from "./provider.mjs";
 
 test("README registry install offers memory_recall after restart", async t => {
   const home = guest(t);
-  const cli = ["bun", join(import.meta.dirname, "../node_modules/@oh-my-pi/pi-coding-agent/dist/cli.js")];
+  const cli = ["bun", "--no-install", join(import.meta.dirname, "../node_modules/@oh-my-pi/pi-coding-agent/dist/cli.js")];
   const page = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   const lines = page.split(/\r?\n/);
   const start = lines.indexOf("```sh");
