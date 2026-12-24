@@ -1,0 +1,75 @@
+import { join } from "node:path";
+import { buildModel } from "@oh-my-pi/pi-catalog/build";
+import {
+  createAgentSession,
+  SessionManager,
+  Settings,
+} from "@oh-my-pi/pi-coding-agent";
+import { initializeExtensions } from "@oh-my-pi/pi-coding-agent/modes/runtime-init";
+
+export async function openSession(
+  cwd: string,
+  agentDir: string,
+  baseUrl: string,
+  options: {
+    extensionPath: string;
+    mode?: "rpc" | "print";
+  },
+) {
+  const opened = await createAgentSession({
+    cwd,
+    agentDir,
+    sessionManager: SessionManager.inMemory(cwd),
+    settings: Settings.isolated({
+      "models.offline": true,
+      "compaction.keepRecentTokens": 0,
+      "compaction.autoContinue": false,
+    }),
+    model: buildModel({
+      id: "scripted",
+      name: "Scripted",
+      provider: "openai",
+      api: "openai-completions",
+      baseUrl,
+      reasoning: false,
+      input: ["text"],
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      contextWindow: 128000,
+      maxTokens: 4096,
+    }),
+    getApiKey: async () => "fake-key",
+    additionalExtensionPaths: [options.extensionPath],
+    disableExtensionDiscovery: true,
+    enableMCP: false,
+    enableLsp: false,
+    enableIrc: false,
+    skipPythonPreflight: true,
+    noContextFiles: true,
+    contextFiles: [],
+    skills: [],
+    rules: [],
+    promptTemplates: [],
+    cacheWarming: "off",
+    disableModelFallback: true,
+    // The shared fake server recognizes this prefix plus tools as an agent turn.
+    systemPrompt:
+      "You are an AI agent. Use the requested tools. This is an isolated memory integration test.",
+  });
+  try {
+    if (opened.extensionsResult.errors.length)
+      throw new Error(JSON.stringify(opened.extensionsResult.errors));
+    // SDK embeddings must initialize the same context actions as print/RPC.
+    await initializeExtensions(opened.session, {
+      // These SDK fixtures retain the session across prompts, like RPC.
+      mode: options.mode ?? "rpc",
+      reportSendError: (_action, error) =>
+        console.error("extension runtime error", error),
+      reportRuntimeError: (error) =>
+        console.error("extension runtime error", error),
+    });
+    return opened;
+  } catch (error) {
+    await opened.session.dispose();
+    throw error;
+  }
+}
