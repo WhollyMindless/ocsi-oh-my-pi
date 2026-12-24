@@ -16,10 +16,11 @@ The model runs on loopback with scripted replies.
 - `child.test.mjs` tests the watchdog independently. Each child reports
   the phase, elapsed time and exit status. A timeout also names the limit
   and includes the child's output, even if it already printed PASS.
+  After exit, inherited pipes have a separate five-second drain limit.
 
 To run without registry downloads after setup, use
 `node --test --test-concurrency=1 native/child.test.mjs native/shutdown.test.mjs`.
 
-The [original shutdown scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi)
-and session setup and the capture wait helper were adapted from the engine
+The [original shutdown scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi),
+session setup and capture wait helper were adapted from the engine
 under the [MIT license](LICENSE).

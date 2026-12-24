@@ -95,6 +95,7 @@ if (scenario === "false-grant") {
     testSetSessionShutdownHandlerTimeoutMs(SESSION_SHUTDOWN_HANDLER_TIMEOUT_MS);
     proxy.stop(true);
   }
+  // This fault-injection case verifies dispose() returns, not natural process exit.
   process.exit(0);
 }
 if (scenario === "request-timeout")
