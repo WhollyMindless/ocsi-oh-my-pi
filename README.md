@@ -38,7 +38,7 @@ write gates can produce no new memory.
 
 ## Configure or disable auto-capture
 
-Edit `oh-my-pi.json` in the memory directory, then restart oh-my-pi.
+Create or edit `oh-my-pi.json` in the memory directory, then restart oh-my-pi.
 
 ```json
 {

@@ -22,7 +22,7 @@ separate directory with a `package.json` containing `{"private": true}`.
 From that directory, substitute the path to your tarball and run
 
 ```sh
-npm install --ignore-scripts /absolute/path/ocsi-oh-my-pi-0.0.30.tgz
+npm install --ignore-scripts "<path-to-the-tarball-from-npm-pack>"
 omp plugin install ./node_modules/ocsi-oh-my-pi
 omp plugin list
 ```
