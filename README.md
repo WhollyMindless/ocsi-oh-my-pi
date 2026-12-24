@@ -1,37 +1,23 @@
 # Memory for oh-my-pi (ocsi-oh-my-pi)
 
-The oh-my-pi adapter for the
-[opencode-self-improvement](https://github.com/abogartz/opencode-self-improvement)
-memory engine: fourteen memory tools, relevant context, automatic turn-end and
-compaction capture, native memory commands, and per-harness statistics.
-Memories can be shared with OpenCode and upstream Pi
-([ocsi-pi](https://github.com/abogartz/ocsi-pi)) in the same store and project
-directory.
-
-Extracted from the engine repository on 2026-12-09, where it shipped bundled
-as `opencode-self-improvement`'s `./oh-my-pi` entry point from version 0.40.0.
-This package is the maintained oh-my-pi adapter from that version onward.
-Upstream Pi is served by ocsi-pi; dsh is served by
-[ocsi-dsh](https://github.com/abogartz/ocsi-dsh).
-
-Tested with **oh-my-pi 19.2.1**. The package pins the engine it was built
-against (`opencode-self-improvement@0.55.1`) and declares that pin as a runtime
-dependency, so installs do not silently pick up an incompatible engine.
+Adds 14 memory tools, relevant context and automatic capture to oh-my-pi.
 
 ## Install
+
+Use oh-my-pi 19.2.1 on Bun ≥1.4.4. The adapter declares Node.js ≥22.19.0.
 
 ```sh
 omp plugin install ocsi-oh-my-pi
 ```
 
-Then restart oh-my-pi. Release and load-test records are in
-[DEVELOPMENT.md](DEVELOPMENT.md).
+Restart oh-my-pi. The adapter pins [the memory engine](https://github.com/abogartz/opencode-self-improvement)
+to `opencode-self-improvement@0.55.1`. For upstream Pi, use [ocsi-pi](https://github.com/abogartz/ocsi-pi).
 
 **Auto-capture is enabled by default in interactive/RPC sessions.** It makes an
 additional call to your selected model using conversation text after a
 best-effort credential scrub; thinking blocks and raw tool results are excluded.
-In print/JSON mode the default request deadline does not fit oh-my-pi 19.2.1,
-so those runs record a refusal before generation.
+Normal provider charges apply. In print/JSON mode, oh-my-pi 19.2.1 cannot
+honor the default request deadline and records a refusal before generation.
 
 ## Share an existing OpenCode store
 
@@ -78,27 +64,9 @@ unfinished requests are aborted and recorded as `host_shutdown`.
 omp plugin uninstall ocsi-oh-my-pi
 ```
 
-Uninstalling removes the registration, not your memory store.
+Uninstalling leaves your memory store intact.
 
 ## Working on the plugin
 
-With oh-my-pi installed, run these commands from the checkout:
-
-```sh
-npm ci
-npm run typecheck
-omp plugin install .
-omp plugin list
-```
-
-For a different working directory, pass the checkout's absolute path instead
-of `.`. oh-my-pi treats local-directory installation as a link, so retain it.
-For a packed installation that does not depend on a source checkout, run
-`npm pack`, create an installation directory with a private `package.json`,
-`npm install --ignore-scripts /absolute/path/ocsi-oh-my-pi-<version>.tgz`
-there, then `omp plugin install` that directory's path.
-
-Host SDKs are development dependencies and peer requirements, not shipped
-runtime dependencies. The engine-side contract this adapter implements is
-documented in the engine repository's
-[adapter API guide](https://github.com/abogartz/opencode-self-improvement/blob/main/docs/reference/adapter-api.md).
+See [development notes](https://github.com/abogartz/ocsi-oh-my-pi/blob/main/DEVELOPMENT.md#working-on-the-plugin) for local installation,
+testing and release records.
