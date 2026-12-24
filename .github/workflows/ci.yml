@@ -38,5 +38,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       # The engine's bun:test oh-my-pi suite (test/host/oh-my-pi.test.ts, integration/oh-my-pi/)
-      # now has separate native install and shutdown coverage above.
-      # Other integration scenarios still need to migrate.
+      # is migrating in stages. Unlike native integration, this unit job
+      # is OS- and runtime-agnostic, so a single ubuntu leg is enough until
+      # platform-sensitive tests exist.
