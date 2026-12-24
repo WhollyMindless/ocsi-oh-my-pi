@@ -65,47 +65,7 @@ Set `OMP_MEMORY_CONFIG` to an absolute JSON file path to use a different
 location. To retain turn-end capture but disable capture during compaction,
 set `"captureOnCompact": false`. Option types are validated at startup; see
 the engine's
-[shared options reference](https://github.com/abogartz/opencode-self-improvement/blob/main/docs/reference/options.md).
-
-### Per-model capture sampling
-
-Set `captureOptions` in `oh-my-pi.json` to change sampling for turn-end and
-compaction extraction. The key must exactly match the resolved `provider/id`
-for that pass, including any additional slashes in the ID.
-
-```json
-{
-  "captureOptions": {
-    "google/gemini-2.5-flash": {
-      "generationConfig.thinkingConfig.thinkingBudget": 0
-    },
-    "groq/llama-3.3-70b-versatile": { "temperature": 0.4, "top_p": 0.8 }
-  },
-  "generateOverrides": { "options": { "temperature": 0 } }
-}
-```
-
-The matching entry overrides model defaults. The global `generateOverrides`
-lock wins on overlapping fields, so the Groq example sends temperature 0
-and `top_p` 0.8. An explicit `captureModel` bypasses both settings.
-
-- Google Generative AI, Vertex and Gemini CLI accept `generationConfig.temperature`,
-  `generationConfig.topP`, `generationConfig.topK`, `generationConfig.presencePenalty`
-  and `generationConfig.thinkingConfig.thinkingBudget`. The absolute budget
-  applies to budget-based models when thinking is unlocked. An effort lock
-  takes precedence. With thinking off, only an explicit zero budget applies.
-  A temperature lock alone leaves the per-model budget in effect.
-  Zero is ignored where the model requires thinking and cannot suppress it.
-- OpenAI Chat Completions, Responses, Azure Responses, OpenRouter and Anthropic
-  Messages use the SDK's numeric sampling controls. Use `temperature`, `top_p`,
-  `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty`
-  where supported by the API and model. Chat Completions also accepts
-  `reasoning_effort` (`none` or a supported effort level). The SDK may map
-  `none` to the lowest effort on a model that requires reasoning.
-
-The SDK retains its model restrictions. Use values your provider accepts.
-Malformed entries trigger one startup warning. Unlisted APIs and controls
-are ignored.
+[shared options reference](https://github.com/abogartz/opencode-self-improvement/blob/main/docs/reference/options.md) and the [per-model capture sampling guide](https://github.com/abogartz/ocsi-oh-my-pi/blob/main/CAPTURE-OPTIONS.md).
 
 ## Limits and removal
 
@@ -127,14 +87,9 @@ With oh-my-pi installed, run these commands from the checkout:
 ```sh
 npm ci
 npm run typecheck
-npm test
-bun test ./test/wire-sampling.ts
 omp plugin install .
 omp plugin list
 ```
-
-The separate Bun test runs the pinned SDK against a local HTTP server with
-dummy credentials.
 
 For a different working directory, pass the checkout's absolute path instead
 of `.`. oh-my-pi treats local-directory installation as a link, so retain it.
