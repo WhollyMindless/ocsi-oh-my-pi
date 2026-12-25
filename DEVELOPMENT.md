@@ -82,7 +82,7 @@ in a fresh home. After restart, oh-my-pi offered all 14 memory tools, including
 
 ## Pins
 
-Engine: `opencode-self-improvement@0.55.11` (exact pin). Adapter API version
+Engine: `opencode-self-improvement@0.55.12` (exact pin). Adapter API version
 `0.1.0`, asserted at load via `assertAdapterApiVersion`. oh-my-pi peers:
 `@oh-my-pi/pi-ai@19.2.1`, `@oh-my-pi/pi-coding-agent@19.2.1`. Node floor
 22.19.0 (the `node:sqlite` store lock); CI and the release workflow run Node
