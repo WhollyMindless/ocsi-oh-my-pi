@@ -13,7 +13,7 @@ omp plugin install ocsi-oh-my-pi
 If you used the bundled `opencode-self-improvement` plugin, unregister it
 in oh-my-pi before restarting to avoid duplicate memory tools.
 Restart oh-my-pi. The adapter pins [the memory engine](https://github.com/abogartz/opencode-self-improvement)
-to `opencode-self-improvement@0.55.14`.
+to an exact version in [package.json](https://github.com/abogartz/ocsi-oh-my-pi/blob/main/package.json).
 
 **Auto-capture is enabled by default in interactive/RPC sessions.** It makes an
 additional call to your selected model using conversation text after a
