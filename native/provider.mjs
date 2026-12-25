@@ -21,6 +21,13 @@ export async function startProvider(respond) {
       res.destroy(error);
       return;
     }
+    // This chat-completions fixture has no server-side compaction API.
+    // Let the SDK fall back to its own summarizer, as in the engine tests.
+    if (req.url === "/v1/responses/compact") {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
     const request = JSON.parse(body);
     const { usage, ...reply } = respond(request);
     const finish_reason = reply.tool_calls ? "tool_calls" : "stop";

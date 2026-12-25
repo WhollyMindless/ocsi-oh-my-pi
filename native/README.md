@@ -32,14 +32,21 @@ check still runs the explicit plugin install against the public registry.
   count once. It cancels a turn during preparation, reopens the saved
   session in a second process and checks individual usage receipts and
   totals through shutdown.
+- `compaction.test.mjs` checks anchors, an empty store, a custom summary,
+  a later hook and an aborted attempt followed by successful compaction.
+  The loopback provider declines server-side compaction so the SDK uses
+  its own summarizer.
+- `provider.test.mjs` exercises a registered capture provider. Success must
+  store the fact. Error completions and thrown exceptions must leave the
+  store empty and keep provider details out of logs and evidence.
 - `child.test.mjs` tests the watchdog independently. Each child reports
   the phase, elapsed time and exit status. A timeout also names the limit
   and includes the child's output, even if it already printed PASS.
   After exit, inherited pipes have a separate five-second drain limit.
 
 To run without registry downloads after setup, use
-`node --test --test-concurrency=1 native/child.test.mjs native/shutdown.test.mjs native/lifecycle.test.mjs native/delivery.test.mjs native/gates.test.mjs native/usage.test.mjs`.
+`node --test --test-concurrency=1 native/child.test.mjs native/compaction.test.mjs native/provider.test.mjs native/shutdown.test.mjs native/lifecycle.test.mjs native/delivery.test.mjs native/gates.test.mjs native/usage.test.mjs`.
 
-The [original shutdown, lifecycle, delivery, gate and usage scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi),
+The [original Oh My Pi scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi),
 session setup and capture wait helper were adapted from the engine
 under the [MIT license](LICENSE).
