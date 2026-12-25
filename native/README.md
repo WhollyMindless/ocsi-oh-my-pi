@@ -25,6 +25,9 @@ check still runs the explicit plugin install against the public registry.
   undelivered even if another row survives and earns credit. Disabled
   pulls earn no credit. With arguments-only matching, a matching filename
   works and a match in the file body alone does not.
+- `gates.test.mjs` sends a failed command and a successful retry through
+  the SDK with a scripted Bash tool. The model should receive the related
+  memory only on success. The learning must link both calls in order.
 - `usage.test.mjs` checks that repeated usage totals in a streamed reply
   count once. It cancels a turn during preparation, reopens the saved
   session in a second process and checks individual usage receipts and
@@ -35,8 +38,8 @@ check still runs the explicit plugin install against the public registry.
   After exit, inherited pipes have a separate five-second drain limit.
 
 To run without registry downloads after setup, use
-`node --test --test-concurrency=1 native/child.test.mjs native/shutdown.test.mjs native/lifecycle.test.mjs native/delivery.test.mjs native/usage.test.mjs`.
+`node --test --test-concurrency=1 native/child.test.mjs native/shutdown.test.mjs native/lifecycle.test.mjs native/delivery.test.mjs native/gates.test.mjs native/usage.test.mjs`.
 
-The [original shutdown, lifecycle, delivery and usage scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi),
+The [original shutdown, lifecycle, delivery, gate and usage scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi),
 session setup and capture wait helper were adapted from the engine
 under the [MIT license](LICENSE).
