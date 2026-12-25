@@ -9,7 +9,7 @@ export async function provider(t, respond) {
   return model.baseUrl;
 }
 
-export async function startProvider(respond) {
+export async function startProvider(respond, onCompact) {
   const server = createServer(async (req, res) => {
     let body = "";
     try {
@@ -24,6 +24,7 @@ export async function startProvider(respond) {
     // This chat-completions fixture has no server-side compaction API.
     // Let the SDK fall back to its own summarizer, as in the engine tests.
     if (req.url === "/v1/responses/compact") {
+      onCompact?.();
       res.writeHead(404);
       res.end();
       return;

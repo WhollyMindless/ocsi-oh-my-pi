@@ -70,10 +70,11 @@ const other: ExtensionFactory = (pi) => {
     }));
 };
 const requests: unknown[] = [];
+let compactProbes = 0;
 const model = await startProvider(request => {
   requests.push(request);
   return { content: "The setup is complete. Continue with the next task when ready." };
-});
+}, () => { compactProbes++; });
 const { session } = await openSession(cwd, agentDir, model.baseUrl, {
   extensions: [probe, other],
 }).catch(error => {
@@ -121,6 +122,7 @@ try {
       0,
     );
     assert.deepEqual(requests, []);
+    assert.equal(compactProbes, 0);
   }
   const compacted = await session.compact(
     "CALLER-FOCUS: keep the outstanding operator request.",
@@ -136,6 +138,7 @@ try {
   if (scenario === "override") {
     assert.equal(compacted.summary, "CUSTOM-SUMMARY");
     assert.equal(requests.length, 0);
+    assert.equal(compactProbes, 0);
     assert.ok(!trace.includes("session.compacting"));
   } else {
     // The pinned host makes history, split-turn and short summaries for this fixture.
@@ -155,6 +158,7 @@ try {
     } else {
       assert.ok(!sent.includes(HEADER));
       assert.ok(!sent.includes(OWN));
+      assert.ok(!sent.includes(GLOBAL));
       if (scenario === "later-hook") {
         assert.ok(sent.includes("OTHER-CONTEXT"));
         assert.ok(sent.includes("CUSTOM-COMPACTION-PROMPT"));
