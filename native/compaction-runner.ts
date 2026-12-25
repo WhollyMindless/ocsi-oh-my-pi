@@ -141,6 +141,8 @@ try {
     assert.equal(compactProbes, 0);
     assert.ok(!trace.includes("session.compacting"));
   } else {
+    // Only the successful compaction should probe the server, even after abort.
+    assert.equal(compactProbes, 1);
     // The pinned host makes history, split-turn and short summaries for this fixture.
     // Empty stores and supplied anchors must use the same three requests.
     assert.equal(requests.length, 3);

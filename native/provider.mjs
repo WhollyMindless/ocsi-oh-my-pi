@@ -11,6 +11,9 @@ export async function provider(t, respond) {
 
 export async function startProvider(respond, onCompact) {
   const server = createServer(async (req, res) => {
+    // Count attempts even if cancellation interrupts the request body.
+    const compact = req.url === "/v1/responses/compact";
+    if (compact) onCompact?.();
     let body = "";
     try {
       for await (const chunk of req) body += chunk;
@@ -23,8 +26,7 @@ export async function startProvider(respond, onCompact) {
     }
     // This chat-completions fixture has no server-side compaction API.
     // Let the SDK fall back to its own summarizer, as in the engine tests.
-    if (req.url === "/v1/responses/compact") {
-      onCompact?.();
+    if (compact) {
       res.writeHead(404);
       res.end();
       return;
