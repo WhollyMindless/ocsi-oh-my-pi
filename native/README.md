@@ -20,14 +20,21 @@ check still runs the explicit plugin install against the public registry.
   aborting prompt preparation keeps memory out of an unrelated request,
   and shutdown waits for an admitted write despite cancellation. Each child
   runs its own loopback model and must report exactly one shutdown.
+- `delivery.test.mjs` compares the tool result the model receives with
+  the credit recorded for the memory. Clipped or disabled pulls earn no
+  credit. With arguments-only matching, a matching filename works and a
+  match in the file body alone does not.
+- `usage.test.mjs` checks that repeated usage totals in a streamed reply
+  count once. It cancels a turn during preparation, reopens the saved
+  session in a second process and checks totals before and after a new turn.
 - `child.test.mjs` tests the watchdog independently. Each child reports
   the phase, elapsed time and exit status. A timeout also names the limit
   and includes the child's output, even if it already printed PASS.
   After exit, inherited pipes have a separate five-second drain limit.
 
 To run without registry downloads after setup, use
-`node --test --test-concurrency=1 native/child.test.mjs native/shutdown.test.mjs native/lifecycle.test.mjs`.
+`node --test --test-concurrency=1 native/child.test.mjs native/shutdown.test.mjs native/lifecycle.test.mjs native/delivery.test.mjs native/usage.test.mjs`.
 
-The [original shutdown and lifecycle scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi),
+The [original shutdown, lifecycle, delivery and usage scenarios](https://github.com/abogartz/opencode-self-improvement/tree/3d48b1dac0cd03d00b1be1b1f02bb34dbe9a49a0/integration/oh-my-pi),
 session setup and capture wait helper were adapted from the engine
 under the [MIT license](LICENSE).

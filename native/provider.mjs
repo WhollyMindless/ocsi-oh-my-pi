@@ -22,22 +22,23 @@ export async function startProvider(respond) {
       return;
     }
     const request = JSON.parse(body);
-    const reply = respond(request);
+    const { usage, ...reply } = respond(request);
     const finish_reason = reply.tool_calls ? "tool_calls" : "stop";
     const meta = { id: "chatcmpl-fixture", model: "scripted", created: 1 };
     if (!request.stream) {
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ ...meta, object: "chat.completion",
+      res.end(JSON.stringify({ ...meta, object: "chat.completion", usage,
         choices: [{ index: 0, message: { role: "assistant", ...reply }, finish_reason }] }));
       return;
     }
     res.setHeader("content-type", "text/event-stream");
-    function send(delta, reason = null) {
-      const choices = [{ index: 0, delta, finish_reason: reason }];
-      res.write("data: " + JSON.stringify({ ...meta, object: "chat.completion.chunk", choices }) + "\n\n");
+    function send(choices, cumulative) {
+      res.write("data: " + JSON.stringify({ ...meta, object: "chat.completion.chunk", choices, usage: cumulative }) + "\n\n");
     }
-    send({ role: "assistant", ...reply });
-    send({}, finish_reason);
+    // Repeat the same cumulative usage on the text delta and final frame.
+    send([{ index: 0, delta: { role: "assistant", ...reply }, finish_reason: null }], usage);
+    send([{ index: 0, delta: {}, finish_reason }]);
+    if (usage) send([], usage);
     res.end("data: [DONE]\n\n");
   });
   server.listen(0, "127.0.0.1");
