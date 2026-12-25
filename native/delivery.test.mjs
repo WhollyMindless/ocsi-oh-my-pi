@@ -5,10 +5,10 @@ import { run } from "./child.mjs";
 import { guest } from "./guest.mjs";
 
 // #42 measured up to 9.12s on Windows and 3.61s on Ubuntu for delivery.
-// A local Windows child took 23.93s under load. Keep the original 90s
-// per child, over three times that slower sample.
+// A local Windows child took 32s under load. Keep the original 90s
+// per child to allow for contention on shared runners.
 const allowance = 90_000;
-for (const scenario of ["kept", "clipped", "disabled", "arguments-only", "matching-arguments"]) {
+for (const scenario of ["kept", "clipped", "mixed", "disabled", "arguments-only", "matching-arguments"]) {
   test(`real oh-my-pi contextual delivery: ${scenario}`, async t => {
     const home = guest(t);
     const { stdout, stderr } = await run("SDK delivery " + scenario, [

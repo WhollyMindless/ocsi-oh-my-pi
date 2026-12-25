@@ -46,11 +46,28 @@ const probe: ExtensionFactory = async (pi) => {
 };
 // A surviving aggregate alone cannot tell us whether restart reported the
 // same history again or simply read the last process's totals from disk.
-const receipts = async (id: string) => (await captureLagLines()).map(parseLine).filter(
-  row => row?.ev === "session_usage" && row.harness === "oh-my-pi" && row.session === id &&
-    Number(row.input) === 222 && Number(row.output) === 44 && Number(row.reasoning) === 6,
-).length;
-const prior = saved ? await receipts(saved.id) : 0;
+const checkReceipts = async (id: string, afterThirdTurn = false) => {
+  let count = 0;
+  for (const line of await captureLagLines()) {
+    const row = parseLine(line);
+    if (row?.ev !== "session_usage" || row.harness !== "oh-my-pi") continue;
+    assert.equal(row.session, id);
+    // The aggregate only retains the latest snapshot. Check earlier ones
+    // too, allowing the SDK to repeat a total on restart or shutdown.
+    const input = Number(row.input);
+    const totals = [row.read, row.write, row.output, row.reasoning].map(Number);
+    if (input === 111) assert.deepEqual(totals, [5, 2, 20, 4]);
+    else if (input === 222) {
+      assert.deepEqual(totals, [12, 5, 44, 6]);
+      count++;
+    } else {
+      assert.ok(afterThirdTurn && input === 300, `Unexpected input total ${input}`);
+      assert.deepEqual(totals, [20, 6, 60, 7]);
+    }
+  }
+  return count;
+};
+const prior = saved ? await checkReceipts(saved.id) : 0;
 const { session } = await openSession(cwd, agentDir, baseUrl, {
   extensions: [probe],
   persistent: true,
@@ -70,6 +87,8 @@ async function turn(prompt: string) {
   await settled.promise;
   assert.ok(updates > 0);
 }
+const id = session.sessionManager.getSessionId();
+let expectedUsage: Awaited<ReturnType<typeof stats>>;
 try {
   if (phase === "write") {
     assert.equal(await stats(), null);
@@ -78,13 +97,13 @@ try {
       assert.equal((await stats())?.input, 111 * (i + 1));
     }
     const before = await stats();
+    expectedUsage = before;
     assert.equal(before?.output, 44);
     assert.equal(before?.sessions, 1);
     assert.equal(before?.reasoning, 6);
     assert.equal(before?.read, 12);
     assert.equal(before?.write, 5);
-    const id = session.sessionManager.getSessionId();
-    assert.ok(await receipts(id));
+    assert.ok(await checkReceipts(id));
     cancel = true;
     const prompting = session.prompt("USAGE::turn cancel before sending");
     await Promise.race([
@@ -94,23 +113,26 @@ try {
     const aborting = session.abort();
     release.resolve();
     await Promise.all([prompting, aborting]);
+    // Cancellation need not emit a receipt. The provider request count and
+    // the reopened assistant history also check that this turn never ran.
     assert.deepEqual(await stats(), before);
     await session.sessionManager.flush();
     const file = session.sessionManager.getSessionFile();
     assert.ok(file);
     await Bun.write(manifest, JSON.stringify({ file, id, stats: before }));
   } else {
-    assert.equal(session.sessionManager.getSessionId(), saved.id);
+    assert.equal(id, saved.id);
     assert.deepEqual(
       session.messages.flatMap(m => m.role === "assistant" ? [m.stopReason] : []),
       ["stop", "stop"],
     );
-    assert.ok(prior > 0 && (await receipts(saved.id)) > prior, "Missing resumed usage receipt");
+    assert.ok(prior > 0 && (await checkReceipts(id)) > prior, "Missing resumed usage receipt");
     assert.deepEqual(await stats(), saved.stats);
     assert.match(await report(), /input 222/);
     assert.match(await report(), /oh-my-pi: credited retrievals/);
     await turn("USAGE::resume continue after restart");
     const resumed = await stats();
+    expectedUsage = resumed;
     assert.equal(resumed?.sessions, 1);
     assert.equal(resumed?.input, 300);
     assert.equal(resumed?.read, 20);
@@ -122,4 +144,6 @@ try {
   release.resolve();
   await session.dispose();
 }
+await checkReceipts(id, phase === "resume");
+assert.deepEqual(await stats(), expectedUsage, "Shutdown changed session usage");
 console.log(`USAGE-PASS ${phase}`);

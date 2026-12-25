@@ -4,6 +4,8 @@ import type { ExtensionFactory } from "@oh-my-pi/pi-coding-agent";
 import * as dispatcher from "@oh-my-pi/pi-coding-agent/extensibility/extensions/runner";
 import { createOhMyPiMemory } from "../src/extension.ts";
 import { verifyOhMyPiLifetime } from "../src/lifetime.ts";
+import { parseLine } from "../node_modules/opencode-self-improvement/src/core/logfmt/format.ts";
+import { captureLagLines } from "../node_modules/opencode-self-improvement/src/status/metrics.ts";
 import { resolveRepo } from "../node_modules/opencode-self-improvement/src/identity/repokey.ts";
 import { PULL_HEADER } from "../node_modules/opencode-self-improvement/src/inject/pull.ts";
 import { appendMemory } from "../node_modules/opencode-self-improvement/src/store/files/append.ts";
@@ -24,18 +26,23 @@ const observation = matchingArgs
   ? "The checklist is ready."
   : "azurite deployment stale manifest cobalt queue";
 await Bun.write(join(cwd, file), observation);
-const id = await appendMemory({
+const seed = (content: string) => appendMemory({
   type: "learning",
   scope: "azurite",
-  content: FACT,
+  content,
   repo: resolveRepo(cwd).key,
 });
+const id = await seed(FACT);
+const mixed = scenario === "mixed";
+const sibling = "Check the cobalt queue for pending azurite deployment tasks before clearing the stale manifest.";
+const siblingId = mixed ? await seed(sibling) : undefined;
+const clip = scenario === "clipped" || mixed;
 let placed: boolean | undefined;
 const formatter: ExtensionFactory = (pi) => {
   pi.on("tool_result", async (event) => {
     if (event.toolName !== "read") return;
     placed = JSON.stringify(event.content).includes(FACT);
-    if (scenario === "clipped") {
+    if (clip) {
       assert.ok(
         placed,
         "the formatter must see a placed memory before removing it",
@@ -107,12 +114,18 @@ try {
   const delivered = JSON.stringify(toolMessages);
   assert.ok(delivered.includes(observation), delivered);
   const kept = scenario === "kept" || matchingArgs;
-  assert.equal(placed, kept || scenario === "clipped");
+  assert.equal(placed, kept || clip);
   assert.equal(delivered.includes(FACT), kept);
-  assert.equal(delivered.includes(PULL_HEADER), kept || scenario === "clipped");
+  assert.equal(delivered.includes(sibling), mixed);
+  assert.equal(delivered.includes(PULL_HEADER), kept || clip);
+  if (clip) {
+    const dropped = (await captureLagLines()).map(parseLine)
+      .filter(row => row?.ev === "pull_undelivered");
+    assert.deepEqual(dropped.map(row => [row?.tool, row?.stage, Number(row?.rows)]),
+      [["read", "request", 1]]);
+  }
   const credits = (await readRides()).filter((row) => row.src === "pull");
-  assert.equal(credits.length, kept ? 1 : 0);
-  assert.deepEqual(credits.map(row => row.mems), kept ? [[id]] : []);
+  assert.deepEqual(credits.map(row => row.mems), mixed ? [[siblingId]] : kept ? [[id]] : []);
   assert.ok(JSON.stringify(session.messages).includes("DELIVERY-DONE"));
 } finally {
   await session.dispose();

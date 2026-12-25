@@ -21,12 +21,14 @@ check still runs the explicit plugin install against the public registry.
   and shutdown waits for an admitted write despite cancellation. Each child
   runs its own loopback model and must report exactly one shutdown.
 - `delivery.test.mjs` compares the tool result the model receives with
-  the credit recorded for the memory. Clipped or disabled pulls earn no
-  credit. With arguments-only matching, a matching filename works and a
-  match in the file body alone does not.
+  the credit recorded for the memory. A clipped row is recorded as
+  undelivered even if another row survives and earns credit. Disabled
+  pulls earn no credit. With arguments-only matching, a matching filename
+  works and a match in the file body alone does not.
 - `usage.test.mjs` checks that repeated usage totals in a streamed reply
   count once. It cancels a turn during preparation, reopens the saved
-  session in a second process and checks totals before and after a new turn.
+  session in a second process and checks individual usage receipts and
+  totals through shutdown.
 - `child.test.mjs` tests the watchdog independently. Each child reports
   the phase, elapsed time and exit status. A timeout also names the limit
   and includes the child's output, even if it already printed PASS.
