@@ -64,6 +64,7 @@ async function install(
   waiting = [];
   const root = mkdtempSync(join(tmpdir(), "ocsi-omp-binding-"));
   const previous = process.env.OPENCODE_MEMORY_DIR;
+  const previousConfig = process.env.OMP_MEMORY_CONFIG;
   process.env.OPENCODE_MEMORY_DIR = join(root, "memory");
   delete process.env.OMP_MEMORY_CONFIG;
   const warnings = t.mock.method(console, "warn", () => {});
@@ -80,6 +81,17 @@ async function install(
     },
   };
   const shutdownGrantMs = 5_000;
+  t.after(async () => {
+    try {
+      await handlers.get("session_shutdown")?.({}, ctx);
+    } finally {
+      if (previous === undefined) delete process.env.OPENCODE_MEMORY_DIR;
+      else process.env.OPENCODE_MEMORY_DIR = previous;
+      if (previousConfig === undefined) delete process.env.OMP_MEMORY_CONFIG;
+      else process.env.OMP_MEMORY_CONFIG = previousConfig;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
   await createOhMyPiMemory({
     // The seat gate keeps its database open until the process exits, and
     // Windows cannot delete an open file.
@@ -97,12 +109,6 @@ async function install(
   } as never);
   const fire = async (name: string, event: unknown = {}) =>
     handlers.get(name)!(event, ctx);
-  t.after(async () => {
-    await fire("session_shutdown");
-    if (previous === undefined) delete process.env.OPENCODE_MEMORY_DIR;
-    else process.env.OPENCODE_MEMORY_DIR = previous;
-    rmSync(root, { recursive: true, force: true });
-  });
   await fire("session_start");
   const evidence = (event: string) => {
     const dir = join(root, "memory", "evidence");
@@ -134,6 +140,36 @@ async function install(
     },
   };
 }
+
+test("the default cadence counts five distinct usage reports", async (t) => {
+  const omp = await install(t, { captureModel: "fixture/scripted" });
+  for (let i = 1; i <= 4; i++) {
+    omp.exchange(`Report ${i}. ${FACT}`, 100);
+    await omp.fire("agent_end", { messages: omp.messages(), willContinue: true });
+  }
+  // Replaying the fourth cumulative total must not advance the cadence.
+  await omp.fire("agent_end", { messages: omp.messages(), willContinue: true });
+  omp.exchange("The fifth report adds an importer requirement.", 100);
+  await omp.fire("agent_end", { messages: omp.messages(), willContinue: true });
+  await received(1);
+  assert.match(prompts[0], /fifth report/);
+  assert.equal(omp.evidence("auto_capture_start").length, 1);
+});
+
+test("a failed snapshot does not print host data or interrupt usage", async (t) => {
+  const omp = await install(t, { captureModel: "fixture/scripted" }, {
+    find: () => ({
+      provider: "fixture",
+      id: "scripted",
+      get metadata() { throw new Error("private host detail"); },
+    }),
+  });
+  omp.exchange(FACT, 100);
+  await omp.fire("agent_end", { messages: omp.messages(), willContinue: true });
+  assert.equal(omp.evidence("session_usage").length, 1);
+  assert.equal(omp.warnings.mock.callCount(), 1);
+  assert.doesNotMatch(String(omp.warnings.mock.calls[0].arguments), /private host detail/);
+});
 
 test("every Nth usage report captures the current transcript", async (t) => {
   const omp = await install(t, {
@@ -224,7 +260,7 @@ test("an unavailable capture model keeps usage, records one skip per turn and wa
     omp.warnings.mock.calls.map((call) => call.arguments),
     [
       [
-        "[opencode-self-improvement] auto-capture skipped: oh-my-pi capture model is unavailable (warned once)",
+        "[opencode-self-improvement] auto-capture skipped: oh-my-pi capture model or transcript is unavailable (warned once)",
       ],
     ],
   );

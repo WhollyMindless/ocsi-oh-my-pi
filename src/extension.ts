@@ -139,10 +139,10 @@ export function createOhMyPiMemory<C extends OmpContext = OmpContext>(
     }
 
     // Fail open: a capture binding that cannot be built must not cost the turn
-    // its usage receipt or stop a compaction. Each distinct failure is printed
-    // once. A settled turn or a compaction records the evidence skip
+    // its usage receipt or stop a compaction. Warn once per instance.
+    // A settled turn or a compaction records the evidence skip
     // (reason=binding_unavailable) that memory_status reports.
-    const bindingWarnings = new Set<string>();
+    let warnedAboutBinding = false;
     function bindFor(
       sessionID: string,
       ctx: C,
@@ -155,12 +155,12 @@ export function createOhMyPiMemory<C extends OmpContext = OmpContext>(
         if (binding && (ctx.mode === "print" || ctx.mode === "json"))
           binding.requestGrantMs = lifetime?.shutdownGrantMs;
         return binding;
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        if (!bindingWarnings.has(reason)) {
-          bindingWarnings.add(reason);
+      } catch {
+        // A host exception can contain model configuration or transcript text.
+        if (!warnedAboutBinding) {
+          warnedAboutBinding = true;
           console.warn(
-            `[opencode-self-improvement] auto-capture skipped: ${reason} (warned once)`,
+            "[opencode-self-improvement] auto-capture skipped: oh-my-pi capture model or transcript is unavailable (warned once)",
           );
         }
         if (recordSkip) capture.bindingUnavailable(sessionID);
