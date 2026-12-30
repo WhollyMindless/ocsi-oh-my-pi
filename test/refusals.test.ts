@@ -15,12 +15,14 @@ const OPAQUE = "pT4kW9sZ2nX7cV5bM1jH8gF3dL6qR0yA";
 let refused: { errorStatus?: number; errorMessage: string };
 // The host reports a response it accepted, but not most refusals.
 let accepted = false;
+let streamed = false;
 let requests = 0;
 mock.module("@oh-my-pi/pi-ai", {
   exports: {
     async completeSimple(_model: unknown, _context: unknown, options: any) {
       requests++;
       if (accepted) options.onResponse({ status: 200, headers: {} });
+      if (streamed) options.onSseEvent?.({ event: "response.failed" });
       return { stopReason: "error", content: [], ...refused };
     },
   },
@@ -97,12 +99,39 @@ test("a status the host read out of a stream error stays generic", async (t) => 
   }
 });
 
+test("Azure stream failures quoting a status do not suspend capture", async (t) => {
+  t.after(() => {
+    streamed = false;
+  });
+  const binding = bindCompletion({
+    model: { ...model, api: "azure-openai-responses" },
+    modelRegistry,
+    sessionManager: { getSessionId: () => "session" },
+  }, [])!;
+  for (const status of [401, 402]) {
+    refused = { errorStatus: status, errorMessage: `upstream error ${status}` };
+    streamed = true;
+    await assert.rejects(
+      binding.generateText("p", new AbortController().signal),
+      { message: "Capture completion failed (provider_error)" },
+    );
+    // A later HTTP refusal on the same binding must still be recognized.
+    streamed = false;
+    const reason = status === 401 ? "authentication failed" : "quota exhausted";
+    await assert.rejects(
+      binding.generateText("p", new AbortController().signal),
+      { message: `Capture completion failed (provider_error: ${reason})` },
+    );
+  }
+});
+
 /** Runs two settled turns and returns what the engine asked for and recorded. */
-async function capture(t: TestContext, errorStatus: number) {
-  refused = { errorStatus, errorMessage: `refused ${OPAQUE}` };
+async function capture(t: TestContext, errorStatus: number, text = "refused") {
+  refused = { errorStatus, errorMessage: `${text} ${OPAQUE}` };
   requests = 0;
   const root = mkdtempSync(join(tmpdir(), "ocsi-omp-refusal-"));
   const previous = process.env.OPENCODE_MEMORY_DIR;
+  const previousConfig = process.env.OMP_MEMORY_CONFIG;
   process.env.OPENCODE_MEMORY_DIR = join(root, "memory");
   delete process.env.OMP_MEMORY_CONFIG;
   const warnings = t.mock.method(console, "warn", () => {});
@@ -122,6 +151,17 @@ async function capture(t: TestContext, errorStatus: number) {
     },
   };
   const shutdownGrantMs = 5_000;
+  t.after(async () => {
+    try {
+      await handlers.get("session_shutdown")?.({}, ctx);
+    } finally {
+      if (previous === undefined) delete process.env.OPENCODE_MEMORY_DIR;
+      else process.env.OPENCODE_MEMORY_DIR = previous;
+      if (previousConfig === undefined) delete process.env.OMP_MEMORY_CONFIG;
+      else process.env.OMP_MEMORY_CONFIG = previousConfig;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
   await createOhMyPiMemory({
     // The seat gate keeps its database open until the process exits, and
     // Windows cannot delete an open file.
@@ -141,12 +181,6 @@ async function capture(t: TestContext, errorStatus: number) {
   } as never);
   const fire = async (name: string, event: unknown = {}) =>
     handlers.get(name)!(event, ctx);
-  t.after(async () => {
-    await fire("session_shutdown");
-    if (previous === undefined) delete process.env.OPENCODE_MEMORY_DIR;
-    else process.env.OPENCODE_MEMORY_DIR = previous;
-    rmSync(root, { recursive: true, force: true });
-  });
   const evidence = () => {
     const dir = join(root, "memory", "evidence");
     if (!existsSync(dir)) return "";
@@ -181,7 +215,7 @@ async function capture(t: TestContext, errorStatus: number) {
   return { requests, reasons };
 }
 
-test("rejected credentials stop capture, and a blocked prompt does not", async (t) => {
+test("only a lasting refusal stops capture on later turns", async (t) => {
   await t.test("401", async (t) => {
     assert.deepEqual(await capture(t, 401), {
       requests: 1,
@@ -192,6 +226,18 @@ test("rejected credentials stop capture, and a blocked prompt does not", async (
     assert.deepEqual(await capture(t, 403), {
       requests: 2,
       reasons: ["capture_threw", "capture_threw"],
+    });
+  });
+  await t.test("429 with exhausted quota", async (t) => {
+    assert.deepEqual(await capture(t, 429, "insufficient_quota"), {
+      requests: 1,
+      reasons: ["quota_exhausted"],
+    });
+  });
+  await t.test("429 after rate-limit backoff", async (t) => {
+    assert.deepEqual(await capture(t, 429, "rate limit reached"), {
+      requests: 2,
+      reasons: ["rate_limited", "rate_limited"],
     });
   });
 });

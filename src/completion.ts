@@ -81,6 +81,7 @@ export function bindCompletion(
       const { completeSimple } = await import("@oh-my-pi/pi-ai");
       signal.throwIfAborted();
       let received: number | undefined;
+      let azureStreamStarted = false;
       const answer = await providerRequest(() =>
         completeSimple(
           model,
@@ -98,6 +99,11 @@ export function bindCompletion(
             onResponse: (response) => {
               received = response.status;
             },
+            // Azure omits onResponse. A stream event proves it accepted the
+            // request, even if response.failed later quotes an HTTP status.
+            onSseEvent: model.api === "azure-openai-responses"
+              ? () => { azureStreamStarted = true; }
+              : undefined,
           },
         ),
       );
@@ -115,7 +121,7 @@ export function bindCompletion(
           {
             status:
               received ??
-              (STREAM_ERROR.test(answer.errorMessage ?? "")
+              (azureStreamStarted || STREAM_ERROR.test(answer.errorMessage ?? "")
                 ? undefined
                 : answer.errorStatus),
             message: answer.errorMessage,
