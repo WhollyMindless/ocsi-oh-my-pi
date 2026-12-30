@@ -41,6 +41,20 @@ plugin (`opencode-self-improvement@0.59.19`), and installing both at once
 would double-register the memory tools. The swap happens when the core
 removal PR lands.
 
+## Packed adapter verification on 2026-12-30
+
+Loaded the npm tarball's extension with `-e` in isolated oh-my-pi RPC sessions
+on 19.2.1, 19.6.1 and 19.9.0. The runs used Bun 1.4.4.
+The adapter installation contained neither host SDK.
+
+On oh-my-pi 19.2.1 and 19.9.0, we also ran `omp plugin install` with the
+local package directory and repeated the checks without `-e`. The hosts
+loaded the adapter from their isolated profiles on restart.
+
+With a scripted local provider, all 14 tools registered, later sessions
+recalled explicit saves, and automatic capture worked both during a
+session and at compaction.
+
 ## Pins
 
 Engine: `opencode-self-improvement@0.59.19` (exact pin). Adapter API version
