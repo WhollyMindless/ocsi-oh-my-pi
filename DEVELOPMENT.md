@@ -45,6 +45,7 @@ removal PR lands.
 
 Engine: `opencode-self-improvement@0.59.19` (exact pin). Adapter API version
 `0.1.0`, asserted at load via `assertAdapterApiVersion`. oh-my-pi peers:
-`@oh-my-pi/pi-ai@19.2.1`, `@oh-my-pi/pi-coding-agent@19.2.1`. Node floor
-22.19.0 (the `node:sqlite` store lock); CI and the release workflow run Node
-24.15.0.
+`@oh-my-pi/pi-ai` and `@oh-my-pi/pi-coding-agent` both use `>=19.2.1 <20.0.0`.
+The host supplies these optional peers. Development and CI use 19.9.0
+for both packages and `@oh-my-pi/pi-catalog`. The Node scripts require
+Node 22.19.0 or later. CI and the release workflow run Node 24.15.0.
