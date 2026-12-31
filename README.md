@@ -1,17 +1,17 @@
 # Memory for oh-my-pi (ocsi-oh-my-pi)
 
 Adds 14 memory tools, relevant context and automatic capture to oh-my-pi.
-
-## Install
-
 Use oh-my-pi 19.2.1 on Bun 1.4.4 or later.
+
+If `omp plugin list` shows the old `opencode-self-improvement` plugin,
+run `omp plugin uninstall opencode-self-improvement` **before** installing the adapter.
 
 ```sh
 omp plugin install ocsi-oh-my-pi
 ```
 
-If `omp plugin list` shows the old `opencode-self-improvement` plugin, run
-`omp plugin uninstall opencode-self-improvement` to avoid duplicate tools.
+If you removed the old plugin after installing the adapter, repeat the
+install command above to restore the engine dependency.
 Restart oh-my-pi. The adapter pins [the memory engine](https://github.com/abogartz/opencode-self-improvement)
 to an exact version in [package.json](https://github.com/abogartz/ocsi-oh-my-pi/blob/main/package.json).
 

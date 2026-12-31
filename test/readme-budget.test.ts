@@ -22,6 +22,11 @@ test("README leads with the registry install command", () => {
   const intro = lines.slice(0, start).join("\n");
   assert.ok(intro.includes("oh-my-pi 19.2.1"), "Name the tested host version before installation");
   assert.ok(intro.includes("Bun 1.4.4"), "State the runtime requirement before installation");
+  // OMP 19.2.1 deletes the old plugin's directory even when the new adapter needs it.
+  assert.ok(
+    intro.includes("omp plugin uninstall opencode-self-improvement"),
+    "Remove the old plugin before installing the adapter so its engine stays installed",
+  );
   assert.equal(
     lines.filter((line) => /^omp\s+plugin\s+install\s+/.test(line.trim())).length,
     1,
