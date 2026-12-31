@@ -6,6 +6,7 @@ import {
 } from "@oh-my-pi/pi-ai";
 import type { ExtensionFactory } from "@oh-my-pi/pi-coding-agent";
 import { openSession } from "./session.ts";
+import { readEvidenceLog } from "./evidence.ts";
 import { awaitCapture } from "./await-capture.ts";
 import { loadAll } from "../node_modules/opencode-self-improvement/src/store/files/load.ts";
 
@@ -108,6 +109,22 @@ try {
     (await loadAll()).map((row) => row.content),
     scenario === "error" || scenario === "throw" ? [] : [fact],
   );
+  if (scenario === "error" || scenario === "throw") {
+    // The engine records the same sanitized reason for both unclassified failures.
+    const events = readEvidenceLog().filter(row =>
+      row.ev === "auto_capture_start" || row.ev === "auto_capture_refused" || row.ev === "auto_capture_finish",
+    );
+    assert.deepEqual(events.map(row => row.ev), [
+      "auto_capture_start", "auto_capture_refused", "auto_capture_finish",
+    ]);
+    const [start, refused, finish] = events;
+    assert.equal(start.model, "capture-fixture/capture");
+    assert.ok(start.pass);
+    for (const row of [refused, finish]) {
+      assert.equal(row.pass, start.pass);
+      assert.equal(row.reason, "capture_threw");
+    }
+  }
   console.log(`PROVIDER-PASS ${scenario}`);
 } finally {
   await session.dispose();
