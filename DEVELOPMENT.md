@@ -61,9 +61,9 @@ release flow before this adapter's extraction from
    index 4312694770).
 5. GitHub Release `v0.0.2` was created with generated notes.
 
-`npm view ocsi-oh-my-pi version` reported 0.0.2 on December 9. The package also carries a
-`0.0.0-stage` version, published just before 0.0.1 (likely a staged publish
-during setup); it is not the `latest` dist-tag and does not affect installs.
+`npm view ocsi-oh-my-pi version` reported 0.0.2 on December 9.
+The package also carries a `0.0.0-stage` version, published just before 0.0.1
+during setup. It lacks the `latest` tag and does not affect installs.
 
 ## Package load verification: 2026-12-09
 
@@ -82,7 +82,7 @@ in a fresh home. After restart, oh-my-pi offered all 14 memory tools, including
 
 ## Pins
 
-Engine: exact pin in `package.json`. Adapter API version
+Engine: `opencode-self-improvement@0.59.29` (exact pin). Adapter API version
 `0.1.0`, asserted at load via `assertAdapterApiVersion`. oh-my-pi peers:
 `@oh-my-pi/pi-ai@19.2.1`, `@oh-my-pi/pi-coding-agent@19.2.1`. Node floor
 22.19.0 (the `node:sqlite` store lock); CI and the release workflow run Node
