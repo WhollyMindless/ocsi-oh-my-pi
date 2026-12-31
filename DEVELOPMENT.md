@@ -30,14 +30,14 @@ during setup); it is not the `latest` dist-tag and does not affect installs.
 
 The published package was installed from the npm registry into a scratch
 project (`npm install ocsi-oh-my-pi@0.0.2`, which resolves the pinned engine
-`opencode-self-improvement@0.59.29`) and loaded through a minimal oh-my-pi API
+`opencode-self-improvement@0.59.30`) and loaded through a minimal oh-my-pi API
 stub with a hermetic store (`OPENCODE_MEMORY_DIR`). All 14 memory tools and 2
 commands registered; one `memory_remember` write passed the 4-gate write
 pipeline and persisted; one `memory_recall` returned the row.
 
 The real-harness install (`omp plugin install ocsi-oh-my-pi`) is deferred to
 cutover: the working machine's oh-my-pi currently loads the pre-extraction
-plugin (`opencode-self-improvement@0.59.29`), and installing both at once
+plugin (`opencode-self-improvement@0.59.30`), and installing both at once
 would double-register the memory tools. The swap happens when the core
 removal PR lands.
 
@@ -57,7 +57,7 @@ session and at compaction.
 
 ## Pins
 
-Engine: `opencode-self-improvement@0.59.29` (exact pin). Adapter API version
+Engine: `opencode-self-improvement@0.59.30` (exact pin). Adapter API version
 `0.1.0`, asserted at load via `assertAdapterApiVersion`. oh-my-pi peers:
 `@oh-my-pi/pi-ai` and `@oh-my-pi/pi-coding-agent` both use `>=19.2.1 <20.0.0`.
 The host supplies these optional peers. Development and CI use 19.9.0
