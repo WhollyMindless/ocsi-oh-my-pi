@@ -61,7 +61,7 @@ release flow before this adapter's extraction from
    index 4312694770).
 5. GitHub Release `v0.0.2` was created with generated notes.
 
-`npm view ocsi-oh-my-pi version` reports 0.0.2. The package also carries a
+`npm view ocsi-oh-my-pi version` reported 0.0.2 on December 9. The package also carries a
 `0.0.0-stage` version, published just before 0.0.1 (likely a staged publish
 during setup); it is not the `latest` dist-tag and does not affect installs.
 
