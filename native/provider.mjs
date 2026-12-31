@@ -32,7 +32,8 @@ export async function startProvider(respond, onCompact) {
       return;
     }
     const request = JSON.parse(body);
-    const { usage, ...reply } = respond(request);
+    const { usage, ...reply } = await respond(request);
+    if (res.destroyed) return; // Shutdown can cancel a held capture request.
     const finish_reason = reply.tool_calls ? "tool_calls" : "stop";
     const meta = { id: "chatcmpl-fixture", model: "scripted", created: 1 };
     if (!request.stream) {
