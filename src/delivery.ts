@@ -54,3 +54,31 @@ export function observedToolResults(
   }
   return results;
 }
+
+// OMP keeps selectors in input.path, but reports the file it actually read
+// separately. Core treats a drive-qualified read as one literal file key.
+// Only use the host's own prefix, never guess a filename from the suffix.
+export function readArgs(
+  input: Record<string, unknown>,
+  metadata: Record<string, unknown>,
+): Record<string, unknown> {
+  const path = input?.path;
+  if (typeof path !== "string" || !/^[a-z]:[\\/]/i.test(path)) return input;
+  const meta = metadata.meta as
+    | { source?: { type?: unknown; value?: unknown } }
+    | undefined;
+  const source = meta?.source;
+  if (
+    source?.type !== "path" ||
+    typeof source.value !== "string" ||
+    source.value.length <= 3 ||
+    !path.startsWith(source.value + ":")
+  )
+    return input;
+  // The host already validated the bounds. Require a complete line selector
+  // so other colon suffixes (including numeric filename prefixes) stay intact.
+  const lines = path.slice(source.value.length + 1).replace(/^raw:|:raw$/i, "");
+  const range = /^(?:-\d+|L?\d+(?:(?:-|\.\.)(?:L?\d+)?|\+L?\d+)?)$/i;
+  if (!lines.split(",").every((part) => range.test(part))) return input;
+  return { ...input, path: source.value };
+}

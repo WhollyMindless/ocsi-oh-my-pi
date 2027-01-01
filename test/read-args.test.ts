@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+import type { OmpAPI, OmpContext, OmpEvents } from "../src/context.ts";
+
+// Drive the adapter's registered hook and observe exactly what core receives.
+// No model, user configuration or real memory store is needed.
+const afterTool = mock.fn(async (_event: { args: unknown }) => {});
+function stubModule(name: string, exports: object) {
+  const options = { cache: true, exports };
+  mock.module(name, options);
+}
+stubModule("../src/config.ts", { memoryOptions: () => ({ autoCapture: false }) });
+stubModule("opencode-self-improvement/host", {
+  ...(await import("opencode-self-improvement/host")),
+  setupMemory(host: { lifecycle: { register(handlers: object): unknown } }) {
+    return host.lifecycle.register({ identity() {}, afterTool });
+  },
+});
+const { createOhMyPiMemory } = await import("../src/extension.ts");
+type ResultHandler = (event: OmpEvents["tool_result"], ctx: OmpContext) => Promise<unknown>;
+let result: ResultHandler;
+const api: OmpAPI = {
+  registerTool() {},
+  on(name, handler) {
+    if (name === "tool_result") result = handler as ResultHandler;
+  },
+};
+await createOhMyPiMemory()(api);
+
+async function sent(toolName: string, path: unknown, details: unknown) {
+  const input = Object.freeze({ path, other: true });
+  const event: OmpEvents["tool_result"] = {
+    toolName, input, details, toolCallId: "read-1", isError: false, content: [],
+  };
+  const before = afterTool.mock.callCount();
+  await result(event, {
+    cwd: process.cwd(),
+    sessionManager: { getSessionId: () => "session" },
+  });
+  assert.equal(afterTool.mock.callCount(), before + 1);
+  assert.equal(event.input, input);
+  return afterTool.mock.calls[before].arguments[0].args;
+}
+
+function source(value: unknown, type = "path") {
+  return { meta: { source: { type, value } } };
+}
+
+test("successful Windows reads use the host-confirmed file for memory", async () => {
+  for (const file of ["C:/one, two and three/src/pricing.ts", "d:\\repo\\src\\pricing.ts"]) {
+    for (const suffix of [
+      "50-60", "55", "50-", "50+10", "-60", "50-55,58-60",
+      "raw:50-60", "L50-L60:raw", "50..60",
+    ]) {
+      assert.deepEqual(await sent("read", file + ":" + suffix, source(file)),
+        { path: file, other: true }, suffix);
+    }
+  }
+});
+
+test("keep literal paths, other tools and unconfirmed selectors intact", async () => {
+  const file = "C:/one, two and three/src/pricing.ts";
+  const path = file + ":50-60";
+  for (const details of [
+    undefined, { meta: null }, source(null), source(42), source("C"),
+    source(path), source(file, "url"), source("C:/other/src/pricing.ts"),
+  ]) {
+    assert.deepEqual(await sent("read", path, details), { path, other: true });
+  }
+  assert.deepEqual(await sent("grep", path, source(file)), { path, other: true });
+  for (const literal of [file, file + ":img", file + ":50-60.bak", undefined]) {
+    assert.deepEqual(await sent("read", literal, source(file)),
+      { path: literal, other: true });
+  }
+  for (const base of ["src/pricing.ts", "/tmp/src/pricing.ts", "https://host/src/pricing.ts"]) {
+    const other = base + ":50-60";
+    assert.deepEqual(await sent("read", other, source(base)), { path: other, other: true });
+  }
+});
