@@ -60,7 +60,10 @@ test("successful Windows reads use the host-confirmed file for memory", async ()
 });
 
 test("keep numeric archive member names even when OMP reports the archive as the source", async () => {
-  for (const file of ["C:/repo/src/a.tar", "d:\\repo\\a.zip"]) {
+  for (const file of [
+    "C:/repo/src/a.tar", "d:\\repo\\a.zip", "C:/repo/a.TAR.GZ",
+    "C:/repo/a.whl", "C:/repo/a.7z", "C:/repo/a.lib",
+  ]) {
     const details = {
       resolvedPath: file, totalLines: 1, rowPrefixes: false,
       meta: { ...source(file).meta, pagedSource: true },
@@ -72,7 +75,20 @@ test("keep numeric archive member names even when OMP reports the archive as the
   }
 });
 
-test("only trust a valid on-disk byte count for text ranges", async () => {
+test("editor buffers, notebooks and converted documents resolve ranges without a byte count", async () => {
+  for (const name of ["pricing.ts", "notes.ipynb", "report.pdf", "table.docx", "Makefile"]) {
+    const file = "C:/repo/data.tar/" + name;
+    const details = { resolvedPath: file, rowPrefixes: true, meta: source(file).meta };
+    for (const suffix of ["2", "50-60", "50-55,58-60"]) {
+      assert.deepEqual(await sent("read", file + ":" + suffix, details),
+        { path: file, other: true });
+    }
+    assert.deepEqual(await sent("read", file + ":2", { ...details, resolvedPath: "C:/other" }),
+      { path: file + ":2", other: true });
+  }
+});
+
+test("require a valid byte count or a matching in-memory path", async () => {
   const file = "C:/repo/plain.txt";
   const path = file + ":55";
   for (const fileSize of [undefined, null, "55", -1, 1.5, NaN, Infinity]) {
@@ -81,6 +97,10 @@ test("only trust a valid on-disk byte count for text ranges", async () => {
   }
   assert.deepEqual(await sent("read", path, { ...source(file), fileSize: 0 }),
     { path: file, other: true });
+  // OMP also reads plain text files with an archive extension (e.g. SPICE models).
+  const model = "C:/repo/model.lib";
+  assert.deepEqual(await sent("read", model + ":55", source(model)),
+    { path: model, other: true });
 });
 
 test("distinguish SQLite tables and rows from raw text lines", async () => {
