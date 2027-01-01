@@ -67,6 +67,15 @@ export function readArgs(
   // OMP marks formatted text rows even when raw mode disables prefixes.
   // A path alone can also identify a SQLite table, row or video frame.
   if (typeof metadata.rowPrefixes !== "boolean") return input;
+  // OMP also formats text archive members as rows and reports the archive
+  // as their source. Only disk reads carry the file size before slicing.
+  const { fileSize } = metadata;
+  if (
+    typeof fileSize !== "number" ||
+    !Number.isSafeInteger(fileSize) ||
+    fileSize < 0
+  )
+    return input;
   const meta = metadata.meta as
     | { source?: { type?: unknown; value?: unknown } }
     | undefined;

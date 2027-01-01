@@ -43,7 +43,7 @@ async function sent(toolName: string, path: unknown, details: unknown) {
 }
 
 function source(value: unknown, type = "path") {
-  return { rowPrefixes: true, meta: { source: { type, value } } };
+  return { fileSize: 2048, rowPrefixes: true, meta: { source: { type, value } } };
 }
 
 test("successful Windows reads use the host-confirmed file for memory", async () => {
@@ -57,6 +57,30 @@ test("successful Windows reads use the host-confirmed file for memory", async ()
         { path: file, other: true }, suffix);
     }
   }
+});
+
+test("keep numeric archive member names even when OMP reports the archive as the source", async () => {
+  for (const file of ["C:/repo/src/a.tar", "d:\\repo\\a.zip"]) {
+    const details = {
+      resolvedPath: file, totalLines: 1, rowPrefixes: false,
+      meta: { ...source(file).meta, pagedSource: true },
+    };
+    for (const member of ["55", "1-2", "notes.txt"]) {
+      const path = file + ":" + member;
+      assert.deepEqual(await sent("read", path, details), { path, other: true });
+    }
+  }
+});
+
+test("only trust a valid on-disk byte count for text ranges", async () => {
+  const file = "C:/repo/plain.txt";
+  const path = file + ":55";
+  for (const fileSize of [undefined, null, "55", -1, 1.5, NaN, Infinity]) {
+    assert.deepEqual(await sent("read", path, { ...source(file), fileSize }),
+      { path, other: true });
+  }
+  assert.deepEqual(await sent("read", path, { ...source(file), fileSize: 0 }),
+    { path: file, other: true });
 });
 
 test("distinguish SQLite tables and rows from raw text lines", async () => {
@@ -74,7 +98,7 @@ test("distinguish SQLite tables and rows from raw text lines", async () => {
 test("keep a video frame index even when the host confirms the path", async () => {
   const file = "C:/repo/clip.mp4";
   const path = file + ":55";
-  const details = { meta: source(file).meta, resolvedPath: file, contentType: "video/mp4" };
+  const details = { meta: source(file).meta, resolvedPath: file, fileSize: 4096, contentType: "video/mp4" };
   assert.deepEqual(await sent("read", path, details), { path, other: true });
 });
 
