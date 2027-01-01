@@ -64,6 +64,12 @@ export function readArgs(
 ): Record<string, unknown> {
   const path = input?.path;
   if (typeof path !== "string" || !/^[a-z]:[\\/]/i.test(path)) return input;
+  // OMP also reports a path source for videos, where :55 selects a frame.
+  if (
+    typeof metadata.contentType === "string" &&
+    /^video\//i.test(metadata.contentType)
+  )
+    return input;
   const meta = metadata.meta as
     | { source?: { type?: unknown; value?: unknown } }
     | undefined;
@@ -75,10 +81,15 @@ export function readArgs(
     !path.startsWith(source.value + ":")
   )
     return input;
-  // The host already validated the bounds. Require a complete line selector
-  // so other colon suffixes (including numeric filename prefixes) stay intact.
-  const lines = path.slice(source.value.length + 1).replace(/^raw:|:raw$/i, "");
+  // OMP also accepts repeated colons after commas, per-range raw
+  // modifiers and (only in a list) a colon in place of the range dash.
+  const parts = path.slice(source.value.length + 1).split(",");
   const range = /^(?:-\d+|L?\d+(?:(?:-|\.\.)(?:L?\d+)?|\+L?\d+)?)$/i;
-  if (!lines.split(",").every((part) => range.test(part))) return input;
-  return { ...input, path: source.value };
+  const raw = parts.length > 1 ? /^raw:|:raw$/gi : /^raw:|:raw$/i;
+  const isRange = parts.every((part, index) => {
+    const chunk = index > 0 && part.startsWith(":") ? part.slice(1) : part;
+    const lines = chunk.replace(raw, "");
+    return range.test(lines) || (parts.length > 1 && /^\d+:\d+$/.test(lines));
+  });
+  return isRange ? { ...input, path: source.value } : input;
 }

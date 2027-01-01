@@ -51,11 +51,19 @@ test("successful Windows reads use the host-confirmed file for memory", async ()
     for (const suffix of [
       "50-60", "55", "50-", "50+10", "-60", "50-55,58-60",
       "raw:50-60", "L50-L60:raw", "50..60",
+      "1-30,:-30", "20:40,85:100", "1-3:raw,9:raw", "raw:5,raw:9-12", "raw:1:raw,9",
     ]) {
       assert.deepEqual(await sent("read", file + ":" + suffix, source(file)),
         { path: file, other: true }, suffix);
     }
   }
+});
+
+test("keep a video frame index even when the host confirms the path", async () => {
+  const file = "C:/repo/clip.mp4";
+  const path = file + ":55";
+  const details = { ...source(file), resolvedPath: file, contentType: "video/mp4" };
+  assert.deepEqual(await sent("read", path, details), { path, other: true });
 });
 
 test("keep literal paths, other tools and unconfirmed selectors intact", async () => {
@@ -68,7 +76,10 @@ test("keep literal paths, other tools and unconfirmed selectors intact", async (
     assert.deepEqual(await sent("read", path, details), { path, other: true });
   }
   assert.deepEqual(await sent("grep", path, source(file)), { path, other: true });
-  for (const literal of [file, file + ":img", file + ":50-60.bak", undefined]) {
+  for (const literal of [
+    file, file + ":img", file + ":50-60.bak", file + ":12:5",
+    file + ":1-3,:9.bak", file + ":raw:1:raw", file + ":raw", file + ":conflicts", undefined,
+  ]) {
     assert.deepEqual(await sent("read", literal, source(file)),
       { path: literal, other: true });
   }
