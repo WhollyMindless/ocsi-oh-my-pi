@@ -43,7 +43,7 @@ async function sent(toolName: string, path: unknown, details: unknown) {
 }
 
 function source(value: unknown, type = "path") {
-  return { meta: { source: { type, value } } };
+  return { rowPrefixes: true, meta: { source: { type, value } } };
 }
 
 test("successful Windows reads use the host-confirmed file for memory", async () => {
@@ -59,10 +59,22 @@ test("successful Windows reads use the host-confirmed file for memory", async ()
   }
 });
 
+test("distinguish SQLite tables and rows from raw text lines", async () => {
+  for (const file of ["C:/repo/data.db", "C:/repo/store"]) {
+    const details = { resolvedPath: file, meta: source(file).meta };
+    for (const path of [file + ":raw:55", file + ":2026"]) {
+      assert.deepEqual(await sent("read", path, details), { path, other: true });
+    }
+    const raw = { ...source(file), rowPrefixes: false, raw: true };
+    assert.deepEqual(await sent("read", file + ":raw:55", raw),
+      { path: file, other: true });
+  }
+});
+
 test("keep a video frame index even when the host confirms the path", async () => {
   const file = "C:/repo/clip.mp4";
   const path = file + ":55";
-  const details = { ...source(file), resolvedPath: file, contentType: "video/mp4" };
+  const details = { meta: source(file).meta, resolvedPath: file, contentType: "video/mp4" };
   assert.deepEqual(await sent("read", path, details), { path, other: true });
 });
 
@@ -70,7 +82,8 @@ test("keep literal paths, other tools and unconfirmed selectors intact", async (
   const file = "C:/one, two and three/src/pricing.ts";
   const path = file + ":50-60";
   for (const details of [
-    undefined, { meta: null }, source(null), source(42), source("C"),
+    undefined, { rowPrefixes: true, meta: null }, source(null), source(42), source("C"),
+    { meta: source(file).meta }, { ...source(file), rowPrefixes: "false" },
     source(path), source(file, "url"), source("C:/other/src/pricing.ts"),
   ]) {
     assert.deepEqual(await sent("read", path, details), { path, other: true });

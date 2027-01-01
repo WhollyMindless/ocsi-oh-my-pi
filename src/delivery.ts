@@ -64,12 +64,9 @@ export function readArgs(
 ): Record<string, unknown> {
   const path = input?.path;
   if (typeof path !== "string" || !/^[a-z]:[\\/]/i.test(path)) return input;
-  // OMP also reports a path source for videos, where :55 selects a frame.
-  if (
-    typeof metadata.contentType === "string" &&
-    /^video\//i.test(metadata.contentType)
-  )
-    return input;
+  // OMP marks formatted text rows even when raw mode disables prefixes.
+  // A path alone can also identify a SQLite table, row or video frame.
+  if (typeof metadata.rowPrefixes !== "boolean") return input;
   const meta = metadata.meta as
     | { source?: { type?: unknown; value?: unknown } }
     | undefined;
@@ -81,8 +78,8 @@ export function readArgs(
     !path.startsWith(source.value + ":")
   )
     return input;
-  // OMP also accepts repeated colons after commas, per-range raw
-  // modifiers and (only in a list) a colon in place of the range dash.
+  // OMP 19.2.1 splitPathAndSel accepts repeated colons after commas, raw
+  // per range and (only in a list) a colon in place of the range dash.
   const parts = path.slice(source.value.length + 1).split(",");
   const range = /^(?:-\d+|L?\d+(?:(?:-|\.\.)(?:L?\d+)?|\+L?\d+)?)$/i;
   const raw = parts.length > 1 ? /^raw:|:raw$/gi : /^raw:|:raw$/i;
