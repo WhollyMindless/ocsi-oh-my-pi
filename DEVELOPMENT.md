@@ -34,6 +34,21 @@ runtime dependencies. The engine-side contract this adapter implements is
 documented in the engine repository's
 [adapter API guide](https://github.com/abogartz/opencode-self-improvement/blob/main/docs/reference/adapter-api.md).
 
+### Capture limits
+
+Capture uses the host SDK's default output budget. The shared request
+deadline defaults to 60 seconds. Set `captureRequestTimeoutMs` in milliseconds
+in `oh-my-pi.json` to change it. This example keeps turn-end capture,
+disables compaction capture and sets a 30-second deadline.
+
+```json
+{
+  "captureOnCompact": false,
+  "captureRequestTimeoutMs": 30000,
+  "injectBudget": 1200
+}
+```
+
 ## Adapter history
 
 Extracted from the engine repository on 2026-12-09, where it shipped bundled
